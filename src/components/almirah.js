@@ -110,13 +110,18 @@ const sheenTex = (() => {
 
 /* Grey 2-door steel almirah + framed portrait + storage box on top */
 export function buildAlmirah(scene, ctx) {
-  const { M, rbox, aoBlob, D } = ctx
+  const { M, rbox, aoBlob, D, W } = ctx
   const doorMat = M.greyMetalMat.clone()
   doorMat.roughnessMap = doorBrushedRough; doorMat.roughness = 0.38; doorMat.needsUpdate = true
   const handleMat = M.chromeMat.clone()
   handleMat.roughness = 0.1
 
-  const alm = new THREE.Group(); alm.position.set(1.45, 0, -1.45); scene.add(alm)
+  // Position on the TV wall (south edge), doors pointing West (-X) towards the bedroom door
+  const alm = new THREE.Group()
+  alm.name = 'greyAlmirah'
+  alm.position.set(1.88, 0, 1.40)
+  alm.rotation.y = -Math.PI / 2
+  scene.add(alm)
   function almPart(w, h, d, x, y, z, mat = M.greyMetalMat, r = 0.012) {
     const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), mat)
     m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; alm.add(m); return m
@@ -221,31 +226,5 @@ export function buildAlmirah(scene, ctx) {
     const lv = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.03, 12), M.darkMetalMat)
     lv.position.set(fx, 0.015, fz); alm.add(lv)
   }
-  aoBlob(1.3, 0.9, 1.45, -1.45, 0.006, 0.95)
-  const pf = new THREE.Group(); pf.position.set(1.45, 2.35, -D / 2 + 0.06); scene.add(pf)
-  const mat1 = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.64),
-    new THREE.MeshStandardMaterial({ color: 0xf5f1e6, roughness: 0.9 }))
-  mat1.position.z = 0.012; pf.add(mat1)
-  const pp = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.56),
-    new THREE.MeshStandardMaterial({ map: portraitRich, roughness: 0.85 }))
-  pp.position.z = 0.022; pf.add(pp)
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xa88d4a, roughness: 0.35, metalness: 0.8 })
-  for (const [w, h, x, y] of [[0.47, 0.016, 0, 0.288], [0.47, 0.016, 0, -0.288], [0.016, 0.59, -0.228, 0], [0.016, 0.59, 0.228, 0]]) {
-    const tr = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.008), trimMat)
-    tr.position.set(x, y, 0.02); pf.add(tr)
-  }
-  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.56),
-    new THREE.MeshBasicMaterial({ map: sheenTex, transparent: true, opacity: 0.5, depthWrite: false }))
-  sheen.position.z = 0.027; pf.add(sheen)
-  for (const [w, h, x, y] of [[0.58, 0.05, 0, 0.335], [0.58, 0.05, 0, -0.335], [0.05, 0.72, -0.265, 0], [0.05, 0.72, 0.265, 0]])
-    rbox(w, h, 0.045, 0.01, M.frameWoodMat, x, y, 0, pf)
-  /* hanging nail + wire behind the portrait */
-  const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 8), M.darkMetalMat)
-  nail.rotation.x = Math.PI / 2; nail.position.set(0, 0.44, -0.02); pf.add(nail)
-  const wireCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.22, 0.33, -0.01),
-    new THREE.Vector3(0, 0.415, -0.02),
-    new THREE.Vector3(0.22, 0.33, -0.01)
-  ])
-  pf.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 16, 0.004, 6), M.darkMetalMat))
+  aoBlob(0.85, 1.35, 1.88, 1.40, 0.006, 0.95)
 }

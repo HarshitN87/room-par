@@ -1,10 +1,12 @@
 import * as THREE from 'three'
+import { glowTex } from './materials.js'
 
 /* Window: frame, night glass, grills, sill + stain, rod, rings, wavy curtains, latch */
 export function buildWindow(scene, ctx) {
   const { M, box, rbox, D } = ctx
 
-  const winG = new THREE.Group(); winG.position.set(-0.7, 1.75, -D / 2); scene.add(winG)
+  const WX = 0.25 // Shifted further right to leave generous gap to the wardrobe
+  const winG = new THREE.Group(); winG.position.set(WX, 1.75, -D / 2); scene.add(winG)
   const winDark = rbox(1.9, 1.05, 0.06, 0.015, new THREE.MeshStandardMaterial({ color: 0x14161d, roughness: 0.9 }), 0, 0, 0.02, winG)
   winDark.castShadow = false
   const nightGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 0.9),
@@ -36,23 +38,6 @@ export function buildWindow(scene, ctx) {
     box(1.86, 0.02, 0.02, putty, 0, 0.5, 0.045, winG).castShadow = false
     box(1.86, 0.02, 0.02, putty, 0, -0.5, 0.045, winG).castShadow = false
   }
-  rbox(2.1, 0.06, 0.22, 0.015, M.skirtMat, 0, -0.62, 0.1, winG)
-  box(2.1, 0.015, 0.02, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), 0, -0.595, 0.2, winG).castShadow = false
-  /* faint dust-stain strip on the sill */
-  box(1.7, 0.006, 0.14, new THREE.MeshStandardMaterial({ color: 0xd9d2c2, roughness: 0.95 }), 0, -0.585, 0.1, winG).castShadow = false
-  /* folded newspaper on the sill */
-  {
-    const news = new THREE.Group(); news.position.set(0.72, -0.572, 0.1); news.rotation.y = 0.15; winG.add(news)
-    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.024, 0.22),
-      new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.9 }))
-    paper.castShadow = paper.receiveShadow = true; news.add(paper)
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.026, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0x9a958a, roughness: 0.9 }))
-    news.add(band)
-    const foldLine = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.026, 0.22),
-      new THREE.MeshStandardMaterial({ color: 0xcfc9bb, roughness: 0.9 }))
-    foldLine.position.x = 0.05; news.add(foldLine)
-  }
   /* window latch on the middle stile */
   {
     const latch = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.04), M.darkMetalMat)
@@ -61,16 +46,16 @@ export function buildWindow(scene, ctx) {
     screw.rotation.x = Math.PI / 2; screw.position.set(0, 0.09, 0.095); winG.add(screw)
   }
   const rodM = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.6, 12), M.darkMetalMat)
-  rodM.rotation.z = Math.PI / 2; rodM.position.set(-0.7, 2.42, -D / 2 + 0.18); rodM.castShadow = true; scene.add(rodM)
-  for (const e of [-1.32, 0.02]) {
-    const bracket = box(0.04, 0.1, 0.12, M.darkMetalMat, -0.7 + e + 0.7, 2.42, -D / 2 + 0.12)
+  rodM.rotation.z = Math.PI / 2; rodM.position.set(WX, 2.42, -D / 2 + 0.18); rodM.castShadow = true; scene.add(rodM)
+  for (const e of [-0.62, 0.72]) {
+    const bracket = box(0.04, 0.1, 0.12, M.darkMetalMat, WX + e, 2.42, -D / 2 + 0.12)
     bracket.castShadow = true
   }
-  for (const x of [-2.0, 0.6]) {
+  for (const x of [-1.3, 1.3]) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), M.darkMetalMat)
-    f.position.set(-0.7 + x, 2.42, -D / 2 + 0.18); f.castShadow = true; scene.add(f)
+    f.position.set(WX + x, 2.42, -D / 2 + 0.18); f.castShadow = true; scene.add(f)
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 16), M.chromeMat)
-    collar.rotation.y = Math.PI / 2; collar.position.set(-0.7 + x + (x < -1 ? 0.08 : -0.08), 2.42, -D / 2 + 0.18); scene.add(collar)
+    collar.rotation.y = Math.PI / 2; collar.position.set(WX + x + (x < 0 ? 0.08 : -0.08), 2.42, -D / 2 + 0.18); scene.add(collar)
   }
   const curtains = []
   const curtainMats = []
@@ -94,25 +79,52 @@ export function buildWindow(scene, ctx) {
     }
     return mesh
   }
-  curtain(M.mintMat, -1.45, 0.62, 0); curtain(M.pinkMat, -0.72, 0.62, 2); curtain(M.mintMat, 0.02, 0.62, 4)
-  /* fabric tie-back bands pinching the outer curtains + wall hooks */
-  {
-    const tie = (cx, mat, hookX) => {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 10, 28), mat)
-      band.rotation.x = Math.PI / 2; band.scale.set(1.7, 0.75, 1)
-      band.position.set(cx, 1.32, -D / 2 + 0.18); band.castShadow = true; scene.add(band)
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 10), M.darkMetalMat)
-      stem.rotation.x = Math.PI / 2; stem.position.set(hookX, 1.32, -D / 2 + 0.09); scene.add(stem)
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), M.darkMetalMat)
-      knob.position.set(hookX, 1.32, -D / 2 + 0.13); knob.castShadow = true; scene.add(knob)
-      const dir = hookX < cx ? -1 : 1
-      const inner = cx + dir * 0.21
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(hookX - inner), 0.025, 0.015), mat)
-      strap.position.set((hookX + inner) / 2, 1.32, -D / 2 + 0.16); scene.add(strap)
-    }
-    tie(-1.45, curtainMats[0], -1.86)
-    tie(0.02, curtainMats[2], 0.44)
-  }
+  curtain(M.mintMat, WX - 0.75, 0.62, 0); curtain(M.pinkMat, WX - 0.02, 0.62, 2); curtain(M.mintMat, WX + 0.72, 0.62, 4)
+
+  /* Lightbulb fixture mounted on the wall directly above the curtains */
+  const bulbG = new THREE.Group()
+  bulbG.name = 'curtainLightbulb'
+  bulbG.position.set(WX, 2.62, -D / 2)
+  scene.add(bulbG)
+
+  const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.02, 16), M.chromeMat)
+  bBase.rotation.x = Math.PI / 2; bBase.position.set(0, 0, 0.01); bulbG.add(bBase)
+
+  const armCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0.02),
+    new THREE.Vector3(0, 0.03, 0.12),
+    new THREE.Vector3(0, -0.01, 0.20),
+    new THREE.Vector3(0, -0.04, 0.20)
+  ])
+  const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 16, 0.009, 8), M.chromeMat)
+  bulbG.add(arm)
+
+  const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.045, 16), M.darkMetalMat)
+  socket.position.set(0, -0.06, 0.20); bulbG.add(socket)
+
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff6dd,
+    emissive: 0xffda88,
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
+    metalness: 0.05
+  })
+  const bulbGeo = new THREE.SphereGeometry(0.048, 20, 16)
+  bulbGeo.scale(1, 1.25, 1)
+  const bulbMesh = new THREE.Mesh(bulbGeo, bulbMat)
+  bulbMesh.position.set(0, -0.11, 0.20); bulbMesh.castShadow = true; bulbG.add(bulbMesh)
+
+  const filament = new THREE.Mesh(
+    new THREE.TorusGeometry(0.015, 0.004, 6, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff4c2 })
+  )
+  filament.rotation.x = Math.PI / 2; filament.position.set(0, -0.10, 0.20); bulbG.add(filament)
+
+  const bulbGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: glowTex, color: 0xffcf7a, transparent: true, opacity: 0.45, depthWrite: false })
+  )
+  bulbGlow.scale.set(1.1, 1.1, 1); bulbGlow.position.set(0, -0.11, 0.20); bulbG.add(bulbGlow)
+
   function waveCurtains(t, wind) {
     for (const c of curtains) {
       const pos = c.geometry.attributes.position
@@ -130,5 +142,13 @@ export function buildWindow(scene, ctx) {
       c.geometry.computeVertexNormals()
     }
   }
-  return { curtains, waveCurtains, nightGlass }
+  return {
+    curtains,
+    waveCurtains,
+    nightGlass,
+    bulbMesh,
+    bulbGlow,
+    bulbMat,
+    bulbPos: new THREE.Vector3(WX, 2.51, -D / 2 + 0.20)
+  }
 }

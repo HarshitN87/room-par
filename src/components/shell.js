@@ -18,7 +18,9 @@ export function buildShell(scene, ctx) {
   rbox(W + 0.5, 0.26, D + 0.5, 0.03, new THREE.MeshStandardMaterial({ color: 0x2b2e3a, roughness: 0.85 }), 0, -0.25, 0)
   box(W + 0.54, 0.04, D + 0.54, new THREE.MeshStandardMaterial({ color: 0x3d4152, roughness: 0.7 }), 0, -0.1, 0)
   const backWall = rbox(W, H, 0.12, 0.015, M.wallMat, 0, H / 2, -D / 2, scene); backWall.castShadow = false
-  const leftWall = rbox(0.12, H, D, 0.015, M.wallMat, -W / 2, H / 2, 0, scene); leftWall.castShadow = false
+  // West wall: solid behind wardrobe (-1.9..0.9), open at doorway (0.9..1.9), solid above door (y 2.1..2.9)
+  const leftWallWard = rbox(0.12, H, 2.8, 0.015, M.wallMat, -W / 2, H / 2, -0.5, scene); leftWallWard.castShadow = false
+  const leftWallDoorHead = rbox(0.12, H - 2.1, 1.0, 0.015, M.wallMat, -W / 2, 2.1 + (H - 2.1) / 2, 1.4, scene); leftWallDoorHead.castShadow = false
   rbox(W, 0.05, 0.16, 0.015, M.skirtMat, 0, 0.025, -D / 2 + 0.06, scene).castShadow = false
   rbox(W, 0.025, 0.19, 0.01, M.skirtMat, 0, 0.055, -D / 2 + 0.06, scene).castShadow = false // rounded cap bead
   /* wall switch + charger plug by the bed headboard (frame_20) */
@@ -35,8 +37,9 @@ export function buildShell(scene, ctx) {
     ]), 16, 0.008, 6), M.darkMetalMat)
     scene.add(cord)
   }
-  rbox(0.16, 0.05, D, 0.015, M.skirtMat, -W / 2 + 0.06, 0.025, 0, scene).castShadow = false
-  rbox(0.19, 0.025, D, 0.01, M.skirtMat, -W / 2 + 0.06, 0.055, 0, scene).castShadow = false // rounded cap bead
+  // Skirting along west wall only behind the wardrobe
+  rbox(0.16, 0.05, 2.8, 0.015, M.skirtMat, -W / 2 + 0.06, 0.025, -0.5, scene).castShadow = false
+  rbox(0.19, 0.025, 2.8, 0.01, M.skirtMat, -W / 2 + 0.06, 0.055, -0.5, scene).castShadow = false // rounded cap bead
   /* soft contact-shadow gradient where walls meet the floor */
   {
     const c = document.createElement('canvas'); c.width = 4; c.height = 64

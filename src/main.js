@@ -28,26 +28,29 @@ const NIGHT_BG = new THREE.Color(0x0e1016)
 scene.background = DAY_BG.clone()
 scene.fog = new THREE.Fog(scene.background.clone(), 16, 32)
 
+/* ======================== dimensions & camera ============================ */
+const W = 4.4, D = 3.8, H = 2.9
+
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100)
-camera.position.set(8.5, 6.8, 9.2)
+camera.position.set(8.5, 6.0, 2.2)
 
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.target.set(0, 0.85, 0)
+// exposed for Chrome verification (positions / camera views)
+window.__room = { scene, camera, controls, W, D, H }
 controls.enableDamping = true
 controls.dampingFactor = 0.06
 controls.minDistance = 3.2
 controls.maxDistance = 12
 controls.minPolarAngle = 0.15
 controls.maxPolarAngle = 1.45
-controls.minAzimuthAngle = -Math.PI * 0.75
-controls.maxAzimuthAngle = Math.PI * 0.75
+// 360° full rotation enabled (no azimuth limits)
 controls.enablePan = false
 controls.autoRotate = true
 controls.autoRotateSpeed = 0.55
 renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false }, { once: true })
 
 /* ============================== lights =================================== */
-const W = 4.4, D = 3.8, H = 2.9
 const hemi = new THREE.HemisphereLight(0xfff6e8, 0x3a3f52, 0.95)
 scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.7)
@@ -62,7 +65,7 @@ const fill = new THREE.DirectionalLight(0xbfd4ff, 0.45)
 fill.position.set(-5, 3.5, 4)
 scene.add(fill)
 const warm = new THREE.PointLight(0xffd9a0, 12, 9, 1.8)
-warm.position.set(0, 2.45, 0.2)
+warm.position.set(0.25, 2.51, -D / 2 + 0.20)
 scene.add(warm)
 scene.add(new THREE.AmbientLight(0xffffff, 0.15))
 
@@ -73,8 +76,8 @@ buildShell(scene, ctx)
 buildBed(scene, ctx)
 buildAlmirah(scene, ctx)
 buildWardrobe(scene, ctx)
-const { curtains, waveCurtains, nightGlass } = buildWindow(scene, ctx)
-const { motor, blades, blurDisc, lampDisc, opal, glow } = buildFan(scene, ctx)
+const { curtains, waveCurtains, nightGlass, bulbMesh, bulbGlow } = buildWindow(scene, ctx)
+const { motor, blades, blurDisc } = buildFan(scene, ctx)
 const { tvBody, tvScreen, tvGlow, brandLed, secH } = buildTvWall(scene, ctx)
 
 /* ==================== dust motes (Bruno atmosphere) ====================== */
@@ -154,13 +157,12 @@ function setFan(on) {
 function setLight(on) {
   lightOn = on
   applyNightMix(nightMix)
-  lampDisc.material.emissiveIntensity = on ? 1.6 : 0.05
-  opal.material.emissiveIntensity = on ? 1.2 : 0.02
-  glow.material.opacity = on ? 0.38 : 0.06
+  bulbMesh.material.emissiveIntensity = on ? 2.2 : 0.05
+  bulbGlow.material.opacity = on ? 0.45 : 0.04
   if (!on) warm.intensity = 0
   showToast(on ? 'Lamp on' : 'Lamp off')
 }
-const clickables = [tvBody, tvScreen, motor, lampDisc, opal]
+const clickables = [tvBody, tvScreen, motor, bulbMesh]
 function pick(e) {
   ptr.x = (e.clientX / window.innerWidth) * 2 - 1
   ptr.y = -(e.clientY / window.innerHeight) * 2 + 1
@@ -176,7 +178,7 @@ renderer.domElement.addEventListener('click', (e) => {
   const o = pick(e)
   if (o === tvBody || o === tvScreen) setTV(!tvOn)
   else if (o === motor) setFan(!fanOn)
-  else if (o === lampDisc || o === opal) setLight(!lightOn)
+  else if (o === bulbMesh) setLight(!lightOn)
 })
 document.getElementById('chip-tv').onclick = () => setTV(!tvOn)
 document.getElementById('chip-fan').onclick = () => setFan(!fanOn)
@@ -189,7 +191,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix()
   renderer.setSize(window.innerWidth, window.innerHeight)
 })
-const camStart = camera.position.clone(), camEnd = new THREE.Vector3(5.0, 4.9, 5.4)
+const camStart = camera.position.clone(), camEnd = new THREE.Vector3(6.2, 4.8, 0.9)
 let intro = 0
 const clock = new THREE.Clock()
 let firstFrame = true

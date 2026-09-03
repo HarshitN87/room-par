@@ -72,49 +72,23 @@ export function buildFan(scene, ctx) {
   const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(0.98, 40),
     new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }))
   blurDisc.rotation.x = -Math.PI / 2; blurDisc.position.y = -0.365; fan.add(blurDisc)
-  const lampDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.07, 24),
-    new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffdf9e, emissiveIntensity: 1.6 }))
-  lampDisc.position.y = -0.46; lampDisc.castShadow = true; fan.add(lampDisc)
-  /* decorative gallery ring around the light-kit cup */
-  const gallery = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.01, 10, 32), M.chromeMat)
-  gallery.rotation.x = Math.PI / 2; gallery.position.y = -0.44; fan.add(gallery)
-  const opalMat = new THREE.MeshStandardMaterial({ color: 0xfff6dd, emissive: 0xffe2a8, emissiveIntensity: 1.2, roughness: 0.4 })
-  const opal = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), opalMat)
-  opal.position.y = -0.52; opal.scale.y = 0.8; fan.add(opal)
-  /* pressed-glass ribs around the opal shade */
-  const ribMat = new THREE.MeshStandardMaterial({ color: 0xf7ecd2, emissive: 0xd9b878, emissiveIntensity: 0.5, roughness: 0.45 })
-  for (const ry of [-0.535, -0.505]) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.005, 8, 28), ribMat)
-    rib.rotation.x = Math.PI / 2; rib.position.y = ry; fan.add(rib)
-  }
-  /* pull-cord with bob; sways on its own render hook so the main loop stays frozen */
+  /* bottom motor dome cover and chrome center finial (pure ceiling fan without light kit) */
+  const bottomCover = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.05, 0.05, 24), M.skirtMat)
+  bottomCover.position.y = -0.41; bottomCover.castShadow = true; fan.add(bottomCover)
+  const centerCap = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), M.chromeMat)
+  centerCap.position.y = -0.435; fan.add(centerCap)
+
+  /* pull-cord for fan speed */
   const pullCord = new THREE.Group(); pullCord.position.set(0.08, -0.38, 0); fan.add(pullCord)
-  const cordF = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 8), M.skirtMat)
-  cordF.position.y = -0.12; pullCord.add(cordF)
+  const cordF = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.22, 8), M.skirtMat)
+  cordF.position.y = -0.11; pullCord.add(cordF)
   const bob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), M.chromeMat)
-  bob.position.y = -0.25; pullCord.add(bob)
+  bob.position.y = -0.23; pullCord.add(bob)
   pullCord.onBeforeRender = () => {
     const t = performance.now() * 0.001
     pullCord.rotation.x = Math.sin(t * 1.1) * 0.05
     pullCord.rotation.z = Math.cos(t * 0.9) * 0.05
   }
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.38, depthWrite: false }))
-  glow.scale.set(0.9, 0.9, 1); glow.position.y = -0.52; fan.add(glow)
-  /* finial ball capping the globe */
-  const finialStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.02, 8), M.chromeMat)
-  finialStem.position.y = -0.578; fan.add(finialStem)
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 12), M.chromeMat)
-  finial.position.y = -0.59; fan.add(finial)
-  /* warm filament core inside the globe + hot-center halo that tracks the lamp state */
-  const filament = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x443311, emissive: 0xffc46a, emissiveIntensity: 3, roughness: 0.6 }))
-  filament.position.y = -0.52; fan.add(filament)
-  const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.22, depthWrite: false, depthTest: false }))
-  coreGlow.scale.set(0.4, 0.4, 1); coreGlow.position.y = -0.52; coreGlow.renderOrder = 5; fan.add(coreGlow)
-  coreGlow.onBeforeRender = () => {
-    coreGlow.material.opacity = glow.material.opacity * 0.6
-    filament.material.emissiveIntensity = opal.material.emissiveIntensity > 0.5 ? 3 : 0.05
-  }
 
-  return { fan, motor, blades, blurDisc, lampDisc, opal, glow, pullCord }
+  return { fan, motor, blades, blurDisc, pullCord }
 }
