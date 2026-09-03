@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Room in 3D — detailed</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="loader"><div class="spin"></div><p>warming up the room…</p></div>
+    <canvas id="scene"></canvas>
+    <div class="vignette"></div>
+
+    <div class="hud">
+      <div class="hud-title">my room in 3D <span>· detailed homage</span></div>
+      <div class="hud-sub">drag to orbit &nbsp;•&nbsp; scroll to zoom &nbsp;•&nbsp; click TV / fan / lamp</div>
+      <div class="chips">
+        <button id="chip-tv">📺 TV</button>
+        <button id="chip-fan">🌀 Fan</button>
+        <button id="chip-light">💡 Light</button>
+      </div>
+      <div id="toast" class="toast hidden">TV on</div>
+    </div>
+
+    <div class="badge">three.js + vite · homage to brunosimon/my-room-in-3d</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

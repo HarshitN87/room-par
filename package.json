@@ -1,0 +1,20 @@
+{
+  "name": "room-3d-mvp",
+  "version": "1.0.0",
+  "description": "Greybox MVP homage to brunosimon/my-room-in-3d from real room video",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "vite": "^8.2.2"
+  }
+}
