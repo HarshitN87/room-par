@@ -1,29 +1,65 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Room in 3D — detailed</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
-    <div id="loader"><div class="spin"></div><p>warming up the room…</p></div>
-    <canvas id="scene"></canvas>
-    <div class="vignette"></div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Room in 3D — Interactive Diorama</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="experience"></div>
 
-    <div class="hud">
-      <div class="hud-title">my room in 3D <span>· detailed homage</span></div>
-      <div class="hud-sub">drag to orbit &nbsp;•&nbsp; scroll to zoom &nbsp;•&nbsp; click TV / fan / lamp</div>
-      <div class="chips">
-        <button id="chip-tv">📺 TV</button>
-        <button id="chip-fan">🌀 Fan</button>
-        <button id="chip-light">💡 Light</button>
-      </div>
-      <div id="toast" class="toast hidden">TV on</div>
+    <div class="loader" id="loader">
+        <div class="loader-inner">
+            <div class="loader-ring"></div>
+            <span>Crafting Room Diorama…</span>
+        </div>
     </div>
 
-    <div class="badge">three.js + vite · homage to brunosimon/my-room-in-3d</div>
+    <header class="hud-header">
+        <div class="hud-title">
+            <span class="dot"></span>
+            <h1>My Room in 3D</h1>
+        </div>
+        <p class="hud-subtitle">Click objects · Drag orbit · Right-drag pan · Scroll zoom</p>
+    </header>
 
-    <script type="module" src="/src/main.js"></script>
-  </body>
+    <div class="hover-badge" id="hover-badge" aria-hidden="true">
+        <span class="hover-badge-title" id="hover-badge-title"></span>
+        <span class="hover-badge-hint" id="hover-badge-hint"></span>
+    </div>
+
+    <!-- Split minimal corner micro-pills so the center & bottom of the 3D scene stay 100% open -->
+    <nav class="hud-dock-left" aria-label="Camera views">
+        <div class="dock-pills" id="camera-presets">
+            <button class="pill is-active" data-preset="overview">Overview</button>
+            <button class="pill" data-preset="bed">Bed</button>
+            <button class="pill" data-preset="tv">TV &amp; Clock</button>
+            <button class="pill" data-preset="wardrobe">Wardrobe &amp; Door</button>
+            <button class="pill" data-preset="ceiling">Ceiling</button>
+        </div>
+    </nav>
+
+    <div class="hud-dock-right" aria-label="Mood and studio controls">
+        <div class="dock-pills" id="mood-presets">
+            <button class="pill is-active" data-mood="cozy">Cozy</button>
+            <button class="pill" data-mood="day">Day</button>
+            <button class="pill" data-mood="cinema">Cinema</button>
+        </div>
+        <span class="dock-divider"></span>
+        <div class="dock-pills">
+            <button class="pill is-active" id="btn-cutaway" title="Auto-hide front walls facing the camera">Cutaway</button>
+            <button class="pill" id="btn-ceiling" title="Show ceiling & POP molding">Ceiling</button>
+            <button class="pill" id="btn-studio" title="Toggle Tweakpane studio controls">Studio</button>
+        </div>
+    </div>
+
+    <div class="credits">
+        Inspired by <a href="https://my-room-in-3d.vercel.app/" target="_blank" rel="noopener">My Room in 3D</a>
+    </div>
+
+    <script type="module" src="/src/script.js"></script>
+</body>
 </html>

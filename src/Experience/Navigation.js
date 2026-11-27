@@ -1,0 +1,294 @@
+import * as THREE from 'three'
+import gsap from 'gsap'
+import normalizeWheel from 'normalize-wheel'
+import Experience from './Experience.js'
+
+export const CAMERA_PRESETS = {
+    overview: {
+        radius: 18.0,
+        phi: 1.03,
+        theta: 0.68,
+        target: new THREE.Vector3(0, 1.12, 0),
+        showCeiling: false
+    },
+    bed: {
+        radius: 13.6,
+        phi: 1.07,
+        theta: 0.78,
+        target: new THREE.Vector3(-0.35, 0.90, -0.35),
+        showCeiling: false
+    },
+    tv: {
+        radius: 15.2,
+        phi: 1.12,
+        theta: -1.04,
+        target: new THREE.Vector3(0.68, 1.02, 0.28),
+        showCeiling: false
+    },
+    wardrobe: {
+        radius: 15.6,
+        phi: 1.20,
+        theta: -2.55,
+        target: new THREE.Vector3(0.35, 1.06, 0.56),
+        showCeiling: false
+    },
+    ceiling: {
+        radius: 13.0,
+        phi: 1.64,
+        theta: 0.55,
+        target: new THREE.Vector3(0, 2.08, 0),
+        showCeiling: true
+    }
+}
+
+export default class Navigation {
+    constructor() {
+        this.experience = new Experience()
+        this.targetElement = this.experience.targetElement
+        this.camera = this.experience.camera
+        this.config = this.experience.config
+        this.time = this.experience.time
+
+        this.activeTween = null
+        this.hasMovedDuringPointer = false
+
+        this.setView()
+    }
+
+    setView() {
+        this.view = {}
+
+        const initial = CAMERA_PRESETS.overview
+        this.view.spherical = {
+            value: new THREE.Spherical(initial.radius, initial.phi, initial.theta),
+            smoothed: new THREE.Spherical(initial.radius, initial.phi, initial.theta),
+            smoothing: 0.0055,
+            limits: {
+                radius: { min: 5.5, max: 24 },
+                phi: { min: 0.16, max: Math.PI * 0.68 }
+            }
+        }
+
+        this.view.target = {
+            value: initial.target.clone(),
+            smoothed: initial.target.clone(),
+            smoothing: 0.0055,
+            limits: {
+                x: { min: -2.5, max: 2.5 },
+                y: { min: 0.3, max: 3.1 },
+                z: { min: -2.5, max: 2.5 }
+            }
+        }
+
+        this.view.drag = {
+            delta: { x: 0, y: 0 },
+            previous: { x: 0, y: 0 },
+            start: { x: 0, y: 0 },
+            sensitivity: 1.35,
+            alternative: false,
+            isDown: false
+        }
+
+        this.view.zoom = {
+            sensitivity: 0.0065,
+            delta: 0
+        }
+
+        this.bindEvents()
+    }
+
+    bindEvents() {
+        this.onDown = (x, y, alternative = false) => {
+            if (this.activeTween) {
+                this.activeTween.kill()
+                this.activeTween = null
+            }
+            this.view.drag.isDown = true
+            this.view.drag.alternative = alternative
+            this.view.drag.previous.x = x
+            this.view.drag.previous.y = y
+            this.view.drag.start.x = x
+            this.view.drag.start.y = y
+            this.hasMovedDuringPointer = false
+        }
+
+        this.onMove = (x, y) => {
+            if (!this.view.drag.isDown) return
+
+            const dx = x - this.view.drag.previous.x
+            const dy = y - this.view.drag.previous.y
+
+            this.view.drag.delta.x += dx
+            this.view.drag.delta.y += dy
+            this.view.drag.previous.x = x
+            this.view.drag.previous.y = y
+
+            const dist = Math.hypot(x - this.view.drag.start.x, y - this.view.drag.start.y)
+            if (dist > 6) {
+                this.hasMovedDuringPointer = true
+            }
+        }
+
+        this.onUp = () => {
+            this.view.drag.isDown = false
+        }
+
+        this.onMouseDown = (event) => {
+            if (event.target !== this.experience.renderer.instance.domElement) return
+            event.preventDefault()
+            const alt = event.button === 2 || event.button === 1 || event.ctrlKey || event.shiftKey
+            this.onDown(event.clientX, event.clientY, alt)
+            window.addEventListener('mouseup', this.onMouseUp)
+            window.addEventListener('mousemove', this.onMouseMove)
+        }
+
+        this.onMouseMove = (event) => {
+            this.onMove(event.clientX, event.clientY)
+        }
+
+        this.onMouseUp = () => {
+            this.onUp()
+            window.removeEventListener('mouseup', this.onMouseUp)
+            window.removeEventListener('mousemove', this.onMouseMove)
+        }
+
+        this.targetElement.addEventListener('mousedown', this.onMouseDown)
+
+        this.onTouchStart = (event) => {
+            if (event.target !== this.experience.renderer.instance.domElement) return
+            event.preventDefault()
+            const alt = event.touches.length > 1
+            this.onDown(event.touches[0].clientX, event.touches[0].clientY, alt)
+            window.addEventListener('touchend', this.onTouchEnd)
+            window.addEventListener('touchmove', this.onTouchMove, { passive: false })
+        }
+
+        this.onTouchMove = (event) => {
+            event.preventDefault()
+            this.onMove(event.touches[0].clientX, event.touches[0].clientY)
+        }
+
+        this.onTouchEnd = () => {
+            this.onUp()
+            window.removeEventListener('touchend', this.onTouchEnd)
+            window.removeEventListener('touchmove', this.onTouchMove)
+        }
+
+        this.targetElement.addEventListener('touchstart', this.onTouchStart, { passive: false })
+
+        this.onContextMenu = (event) => {
+            event.preventDefault()
+        }
+        window.addEventListener('contextmenu', this.onContextMenu)
+
+        this.onWheel = (event) => {
+            if (event.target !== this.experience.renderer.instance.domElement) return
+            event.preventDefault()
+            const normalized = normalizeWheel(event)
+            this.view.zoom.delta += normalized.pixelY
+        }
+        window.addEventListener('wheel', this.onWheel, { passive: false })
+    }
+
+    moveToPreset(name) {
+        const preset = CAMERA_PRESETS[name]
+        if (!preset) return
+
+        if (this.activeTween) {
+            this.activeTween.kill()
+        }
+
+        // Normalize target theta for shortest rotational path
+        let targetTheta = preset.theta
+        const currentTheta = this.view.spherical.value.theta
+        const diff = ((targetTheta - currentTheta + Math.PI) % (Math.PI * 2)) - Math.PI
+        targetTheta = currentTheta + (diff < -Math.PI ? diff + Math.PI * 2 : diff)
+
+        const proxy = {
+            radius: this.view.spherical.value.radius,
+            phi: this.view.spherical.value.phi,
+            theta: currentTheta,
+            tx: this.view.target.value.x,
+            ty: this.view.target.value.y,
+            tz: this.view.target.value.z
+        }
+
+        this.activeTween = gsap.to(proxy, {
+            radius: preset.radius,
+            phi: preset.phi,
+            theta: targetTheta,
+            tx: preset.target.x,
+            ty: preset.target.y,
+            tz: preset.target.z,
+            duration: 1.15,
+            ease: 'power3.inOut',
+            onUpdate: () => {
+                this.view.spherical.value.radius = proxy.radius
+                this.view.spherical.value.phi = proxy.phi
+                this.view.spherical.value.theta = proxy.theta
+                this.view.target.value.set(proxy.tx, proxy.ty, proxy.tz)
+            },
+            onComplete: () => {
+                this.activeTween = null
+            }
+        })
+    }
+
+    update() {
+        // Zoom
+        this.view.spherical.value.radius += this.view.zoom.delta * this.view.zoom.sensitivity
+        this.view.spherical.value.radius = Math.min(
+            Math.max(this.view.spherical.value.radius, this.view.spherical.limits.radius.min),
+            this.view.spherical.limits.radius.max
+        )
+
+        // Drag
+        if (this.view.drag.alternative) {
+            const up = new THREE.Vector3(0, 1, 0)
+            const right = new THREE.Vector3(-1, 0, 0)
+            up.applyQuaternion(this.camera.instance.quaternion)
+            right.applyQuaternion(this.camera.instance.quaternion)
+            up.multiplyScalar(this.view.drag.delta.y * 0.0045)
+            right.multiplyScalar(this.view.drag.delta.x * 0.0045)
+
+            this.view.target.value.add(up).add(right)
+            this.view.target.value.x = Math.min(Math.max(this.view.target.value.x, this.view.target.limits.x.min), this.view.target.limits.x.max)
+            this.view.target.value.y = Math.min(Math.max(this.view.target.value.y, this.view.target.limits.y.min), this.view.target.limits.y.max)
+            this.view.target.value.z = Math.min(Math.max(this.view.target.value.z, this.view.target.limits.z.min), this.view.target.limits.z.max)
+        } else {
+            this.view.spherical.value.theta -= (this.view.drag.delta.x * this.view.drag.sensitivity) / this.config.smallestSide
+            this.view.spherical.value.phi -= (this.view.drag.delta.y * this.view.drag.sensitivity) / this.config.smallestSide
+
+            this.view.spherical.value.phi = Math.min(
+                Math.max(this.view.spherical.value.phi, this.view.spherical.limits.phi.min),
+                this.view.spherical.limits.phi.max
+            )
+        }
+
+        this.view.drag.delta.x = 0
+        this.view.drag.delta.y = 0
+        this.view.zoom.delta = 0
+
+        // Exponential damping
+        const sphLerp = Math.min(this.view.spherical.smoothing * this.time.delta, 0.35)
+        this.view.spherical.smoothed.radius += (this.view.spherical.value.radius - this.view.spherical.smoothed.radius) * sphLerp
+        this.view.spherical.smoothed.phi += (this.view.spherical.value.phi - this.view.spherical.smoothed.phi) * sphLerp
+        this.view.spherical.smoothed.theta += (this.view.spherical.value.theta - this.view.spherical.smoothed.theta) * sphLerp
+
+        const tgtLerp = Math.min(this.view.target.smoothing * this.time.delta, 0.35)
+        this.view.target.smoothed.lerp(this.view.target.value, tgtLerp)
+
+        const viewPosition = new THREE.Vector3().setFromSpherical(this.view.spherical.smoothed)
+        viewPosition.add(this.view.target.smoothed)
+
+        this.camera.instance.position.copy(viewPosition)
+        this.camera.instance.lookAt(this.view.target.smoothed)
+    }
+
+    destroy() {
+        this.targetElement.removeEventListener('mousedown', this.onMouseDown)
+        this.targetElement.removeEventListener('touchstart', this.onTouchStart)
+        window.removeEventListener('contextmenu', this.onContextMenu)
+        window.removeEventListener('wheel', this.onWheel)
+    }
+}

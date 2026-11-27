@@ -1,0 +1,833 @@
+import * as THREE from 'three'
+
+export default class Textures {
+    constructor(renderer) {
+        this.maxAnisotropy = renderer ? Math.min(renderer.capabilities.getMaxAnisotropy(), 8) : 4
+        this.items = {}
+        this.generateAll()
+    }
+
+    createCanvas(width, height) {
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        return { canvas, ctx: canvas.getContext('2d') }
+    }
+
+    toTexture(canvas, { srgb = true, repeat = [1, 1], wrap = THREE.RepeatWrapping, channel = 0 } = {}) {
+        const tex = new THREE.CanvasTexture(canvas)
+        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+        tex.wrapS = wrap
+        tex.wrapT = wrap
+        tex.repeat.set(repeat[0], repeat[1])
+        tex.anisotropy = this.maxAnisotropy
+        tex.channel = channel
+        tex.needsUpdate = true
+        return tex
+    }
+
+    hash(n) {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123
+        return x - Math.floor(x)
+    }
+
+    generateAll() {
+        this.generateFloorTiles()
+        this.generateFloorAo()
+        this.generateHoneyWood()
+        this.generateDarkWood()
+        this.generateSteelAlmirah()
+        this.generateBedsheet()
+        this.generateQuilt()
+        this.generateCurtains()
+        this.generatePortrait()
+        this.generateWallPlaster()
+        this.generateWallAoMaps()
+        this.generateCorridorTiles()
+        this.generateClockDial()
+        this.generateGiftBox()
+        this.generateEnergySticker()
+    }
+
+    generateFloorTiles() {
+        const size = 1024
+        const half = size / 2
+        const { canvas: cCol, ctx } = this.createCanvas(size, size)
+        const { canvas: cRough, ctx: rCtx } = this.createCanvas(size, size)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(size, size)
+
+        ctx.fillStyle = '#ddd1bc'
+        ctx.fillRect(0, 0, size, size)
+        // Satin-glazed ceramic (~0.48 roughness so lights glow softly without mirror blowout)
+        rCtx.fillStyle = '#7c7c7c'
+        rCtx.fillRect(0, 0, size, size)
+        bCtx.fillStyle = '#bababa'
+        bCtx.fillRect(0, 0, size, size)
+
+        const drawPinwheelTile = (ox, oy, s) => {
+            const cx = ox + s * 0.5
+            const cy = oy + s * 0.5
+            const rad = s * 0.41
+
+            ctx.fillStyle = '#c8b69b'
+            ctx.fillRect(ox, oy, s, s)
+
+            const corners = [
+                [[ox, oy], [ox + s * 0.5, oy], [ox, oy + s * 0.5], '#9d866b'],
+                [[ox + s, oy], [ox + s * 0.5, oy], [ox + s, oy + s * 0.5], '#b7a285'],
+                [[ox + s, oy + s], [ox + s * 0.5, oy + s], [ox + s, oy + s * 0.5], '#867058'],
+                [[ox, oy + s], [ox + s * 0.5, oy + s], [ox, oy + s * 0.5], '#a89275']
+            ]
+            for (const [p1, p2, p3, col] of corners) {
+                ctx.beginPath()
+                ctx.moveTo(p1[0], p1[1])
+                ctx.lineTo(p2[0], p2[1])
+                ctx.lineTo(p3[0], p3[1])
+                ctx.closePath()
+                ctx.fillStyle = col
+                ctx.fill()
+            }
+
+            ctx.beginPath()
+            ctx.arc(cx, cy, rad * 1.03, 0, Math.PI * 2)
+            ctx.fillStyle = '#d5c8b2'
+            ctx.fill()
+
+            const numWedges = 16
+            for (let i = 0; i < numWedges; i++) {
+                const a0 = (i / numWedges) * Math.PI * 2 - Math.PI / numWedges
+                const a1 = ((i + 1) / numWedges) * Math.PI * 2 - Math.PI / numWedges
+                ctx.beginPath()
+                ctx.moveTo(cx, cy)
+                ctx.arc(cx, cy, rad, a0, a1)
+                ctx.closePath()
+                if (i % 2 === 0) {
+                    ctx.fillStyle = i % 4 === 0 ? '#473a30' : '#594a3d'
+                } else {
+                    ctx.fillStyle = i % 4 === 1 ? '#e2d7c2' : '#cfc1a9'
+                }
+                ctx.fill()
+            }
+        }
+
+        const drawStarFacetTile = (ox, oy, s) => {
+            const cx = ox + s * 0.5
+            const cy = oy + s * 0.5
+            ctx.fillStyle = '#c8b79d'
+            ctx.fillRect(ox, oy, s, s)
+
+            const bgTris = [
+                [[ox, oy], [cx, oy], [ox, cy], '#baa88d'],
+                [[ox + s, oy], [cx, oy], [ox + s, cy], '#ddd1bc'],
+                [[ox + s, oy + s], [cx, oy + s], [ox + s, cy], '#9f876a'],
+                [[ox, oy + s], [cx, oy + s], [ox, cy], '#8b7359']
+            ]
+            for (const [p1, p2, p3, col] of bgTris) {
+                ctx.beginPath()
+                ctx.moveTo(p1[0], p1[1])
+                ctx.lineTo(p2[0], p2[1])
+                ctx.lineTo(p3[0], p3[1])
+                ctx.closePath()
+                ctx.fillStyle = col
+                ctx.fill()
+            }
+
+            const rOuter = s * 0.49
+            const rInner = s * 0.19
+            const starFacets = [
+                [[cx, cy], [cx, cy - rOuter], [cx - rInner, cy - rInner], '#dfd3bd'],
+                [[cx, cy], [cx, cy - rOuter], [cx + rInner, cy - rInner], '#987754'],
+                [[cx, cy], [cx + rOuter, cy], [cx + rInner, cy - rInner], '#c3ab89'],
+                [[cx, cy], [cx + rOuter, cy], [cx + rInner, cy + rInner], '#73563a'],
+                [[cx, cy], [cx, cy + rOuter], [cx + rInner, cy + rInner], '#ab8d6a'],
+                [[cx, cy], [cx, cy + rOuter], [cx - rInner, cy + rInner], '#5c4634'],
+                [[cx, cy], [cx - rOuter, cy], [cx - rInner, cy + rInner], '#cebda4'],
+                [[cx, cy], [cx - rOuter, cy], [cx - rInner, cy - rInner], '#886b4c']
+            ]
+            for (const [p1, p2, p3, col] of starFacets) {
+                ctx.beginPath()
+                ctx.moveTo(p1[0], p1[1])
+                ctx.lineTo(p2[0], p2[1])
+                ctx.lineTo(p3[0], p3[1])
+                ctx.closePath()
+                ctx.fillStyle = col
+                ctx.fill()
+            }
+        }
+
+        drawPinwheelTile(0, 0, half)
+        drawStarFacetTile(half, 0, half)
+        drawStarFacetTile(0, half, half)
+        drawPinwheelTile(half, half, half)
+
+        for (let i = 0; i < 4000; i++) {
+            const x = this.hash(i) * size
+            const y = this.hash(i + 999) * size
+            ctx.fillStyle = this.hash(i + 1999) > 0.5 ? 'rgba(255,250,240,0.03)' : 'rgba(40,30,20,0.03)'
+            ctx.fillRect(x, y, 3, 3)
+        }
+
+        const drawGrout = (context, color, width) => {
+            context.strokeStyle = color
+            context.lineWidth = width
+            for (const pos of [0, half, size]) {
+                context.beginPath(); context.moveTo(pos, 0); context.lineTo(pos, size); context.stroke()
+                context.beginPath(); context.moveTo(0, pos); context.lineTo(size, pos); context.stroke()
+            }
+        }
+
+        drawGrout(ctx, '#665848', 7)
+        drawGrout(rCtx, '#e5e5e5', 9)
+        drawGrout(bCtx, '#242424', 9)
+
+        // Real-world tile proportion: ~40cm square tile across 3.7m x 3.9m floor (~4.6 x 4.85 2x2 repeats)
+        const repeat = [4.6, 4.85]
+        this.items.floorColor = this.toTexture(cCol, { srgb: true, repeat })
+        this.items.floorRoughness = this.toTexture(cRough, { srgb: false, repeat })
+        this.items.floorBump = this.toTexture(cBump, { srgb: false, repeat })
+    }
+
+    generateFloorAo() {
+        const s = 512
+        const { canvas, ctx } = this.createCanvas(s, s)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, s, s)
+
+        const toU = (x) => ((x + 1.85) / 3.7) * s
+        const toV = (z) => ((z + 1.95) / 3.9) * s
+
+        const softRectAo = (x0, z0, x1, z1, blur, alpha) => {
+            ctx.save()
+            ctx.filter = `blur(${blur}px)`
+            ctx.fillStyle = `rgba(0,0,0,${alpha})`
+            ctx.fillRect(toU(x0), toV(z0), toU(x1) - toU(x0), toV(z1) - toV(z0))
+            ctx.restore()
+        }
+
+        // Deep Cycles-style wall-floor skirting & corner ambient occlusion
+        ctx.save()
+        ctx.filter = 'blur(30px)'
+        ctx.strokeStyle = 'rgba(0,0,0,0.82)'
+        ctx.lineWidth = 44
+        ctx.strokeRect(0, 0, s, s)
+        ctx.restore()
+
+        softRectAo(-1.82, -1.52, 0.22, 0.16, 28, 0.88) // Bed
+        softRectAo(0.80, -1.94, 1.83, -1.36, 20, 0.86) // Almirah
+        softRectAo(-1.84, 0.70, -1.30, 1.28, 18, 0.84) // Suitcase
+        softRectAo(-1.84, 1.32, 0.56, 1.94, 24, 0.88) // Wardrobe
+
+        this.items.floorAo = this.toTexture(canvas, {
+            srgb: false,
+            wrap: THREE.ClampToEdgeWrapping,
+            channel: 1
+        })
+    }
+
+    generateHoneyWood() {
+        const w = 512
+        const h = 512
+        const { canvas, ctx } = this.createCanvas(w, h)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(w, h)
+
+        const grad = ctx.createLinearGradient(0, 0, w, h)
+        grad.addColorStop(0, '#b5742c')
+        grad.addColorStop(0.5, '#c78738')
+        grad.addColorStop(1, '#a06522')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, w, h)
+
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, w, h)
+
+        for (let i = 0; i < 420; i++) {
+            const x = this.hash(i * 3.1) * w
+            const width = 1 + this.hash(i * 7.7) * 4
+            const alpha = 0.05 + this.hash(i * 2.3) * 0.09
+            ctx.fillStyle = i % 2 === 0 ? `rgba(74, 40, 10, ${alpha})` : `rgba(235, 182, 95, ${alpha * 0.85})`
+            ctx.beginPath()
+            ctx.moveTo(x, 0)
+            const wave = (this.hash(i) - 0.5) * 18
+            ctx.bezierCurveTo(x + wave, h * 0.33, x - wave, h * 0.66, x + wave * 0.5, h)
+            ctx.lineTo(x + wave * 0.5 + width, h)
+            ctx.bezierCurveTo(x - wave + width, h * 0.66, x + wave + width, h * 0.33, x + width, 0)
+            ctx.closePath()
+            ctx.fill()
+
+            bCtx.fillStyle = i % 2 === 0 ? 'rgba(92,92,92,0.14)' : 'rgba(168,168,168,0.14)'
+            bCtx.fillRect(x, 0, width, h)
+        }
+
+        for (let k = 0; k < 6; k++) {
+            const kx = 55 + this.hash(k * 19.3) * (w - 110)
+            const ky = 45 + this.hash(k * 31.7) * (h - 90)
+            for (let r = 24; r > 3; r -= 4) {
+                ctx.strokeStyle = `rgba(92, 50, 14, ${0.07 + (24 - r) * 0.004})`
+                ctx.lineWidth = 1.5
+                ctx.beginPath()
+                ctx.ellipse(kx, ky, r * 0.45, r * 1.4, 0.08, 0, Math.PI * 2)
+                ctx.stroke()
+            }
+        }
+
+        this.items.honeyWoodColor = this.toTexture(canvas, { srgb: true })
+        this.items.honeyWoodBump = this.toTexture(cBump, { srgb: false })
+    }
+
+    generateDarkWood() {
+        // Rich warm mahogany/walnut grain (readable bevels & texture, never crushed black)
+        const w = 512
+        const h = 512
+        const { canvas, ctx } = this.createCanvas(w, h)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(w, h)
+
+        ctx.fillStyle = '#5a3120'
+        ctx.fillRect(0, 0, w, h)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, w, h)
+
+        for (let i = 0; i < 360; i++) {
+            const y = this.hash(i * 4.3) * h
+            const thick = 1 + this.hash(i * 1.7) * 3.5
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 15, 9, 0.34)' : 'rgba(128, 76, 52, 0.24)'
+            ctx.fillRect(0, y, w, thick)
+            bCtx.fillStyle = i % 2 === 0 ? 'rgba(102,102,102,0.2)' : 'rgba(154,154,154,0.2)'
+            bCtx.fillRect(0, y, w, thick)
+        }
+
+        this.items.darkWoodColor = this.toTexture(canvas, { srgb: true })
+        this.items.darkWoodBump = this.toTexture(cBump, { srgb: false })
+    }
+
+    generateSteelAlmirah() {
+        const w = 512
+        const h = 512
+        const { canvas, ctx } = this.createCanvas(w, h)
+        const { canvas: cRough, ctx: rCtx } = this.createCanvas(w, h)
+
+        const grad = ctx.createLinearGradient(0, 0, w, h)
+        grad.addColorStop(0, '#969ea2')
+        grad.addColorStop(0.5, '#899195')
+        grad.addColorStop(1, '#7a8185')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, w, h)
+
+        rCtx.fillStyle = '#787878'
+        rCtx.fillRect(0, 0, w, h)
+
+        for (let i = 0; i < 900; i++) {
+            const x = this.hash(i) * w
+            const y = this.hash(i + 500) * h
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)'
+            ctx.fillRect(x, y, 2, 16)
+        }
+
+        this.items.steelColor = this.toTexture(canvas, { srgb: true })
+        this.items.steelRoughness = this.toTexture(cRough, { srgb: false })
+    }
+
+    generateBedsheet() {
+        const s = 512
+        const { canvas, ctx } = this.createCanvas(s, s)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(s, s)
+
+        // Warm linen ivory so it never washes out under Daylight
+        ctx.fillStyle = '#ded8cb'
+        ctx.fillRect(0, 0, s, s)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, s, s)
+
+        bCtx.fillStyle = 'rgba(155,155,155,0.25)'
+        for (let y = 0; y < s; y += 3) bCtx.fillRect(0, y, s, 1)
+        for (let x = 0; x < s; x += 3) bCtx.fillRect(x, 0, 1, s)
+
+        const step = 64
+        for (let gx = 0; gx < s; gx += step) {
+            for (let gy = 0; gy < s; gy += step) {
+                const cx = gx + step * 0.5
+                const cy = gy + step * 0.5
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.fillStyle = 'rgba(110, 128, 128, 0.34)'
+                for (let a = 0; a < 4; a++) {
+                    ctx.rotate(Math.PI / 2)
+                    ctx.beginPath()
+                    ctx.ellipse(0, 8, 4.2, 8.5, 0, 0, Math.PI * 2)
+                    ctx.fill()
+                }
+                ctx.fillStyle = 'rgba(140, 152, 146, 0.38)'
+                ctx.beginPath()
+                ctx.arc(0, 0, 3.2, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.restore()
+            }
+        }
+
+        this.items.bedsheetColor = this.toTexture(canvas, { srgb: true, repeat: [2.4, 3.0] })
+        this.items.bedsheetBump = this.toTexture(cBump, { srgb: false, repeat: [2.4, 3.0] })
+    }
+
+    generateQuilt() {
+        const s = 512
+        const { canvas, ctx } = this.createCanvas(s, s)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(s, s)
+        ctx.fillStyle = '#cfc2b8'
+        ctx.fillRect(0, 0, s, s)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, s, s)
+
+        const colors = ['#bd686d', '#8e6261', '#e2d7ce', '#728270', '#c95c48', '#b58a54']
+        for (let i = 0; i < 180; i++) {
+            const x = this.hash(i * 1.9) * s
+            const y = this.hash(i * 5.3) * s
+            const r = 9 + this.hash(i * 8.1) * 24
+            ctx.fillStyle = colors[i % colors.length]
+            ctx.globalAlpha = 0.62
+            ctx.beginPath()
+            ctx.ellipse(x, y, r, r * 0.66, this.hash(i) * Math.PI, 0, Math.PI * 2)
+            ctx.fill()
+        }
+        ctx.globalAlpha = 1
+
+        ctx.strokeStyle = 'rgba(105, 86, 80, 0.16)'
+        ctx.lineWidth = 1.5
+        bCtx.strokeStyle = '#606060'
+        bCtx.lineWidth = 2
+        for (let i = -s; i < s * 2; i += 44) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + s, s); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(i + s, 0); ctx.lineTo(i, s); ctx.stroke()
+            bCtx.beginPath(); bCtx.moveTo(i, 0); bCtx.lineTo(i + s, s); bCtx.stroke()
+            bCtx.beginPath(); bCtx.moveTo(i + s, 0); bCtx.lineTo(i, s); bCtx.stroke()
+        }
+
+        this.items.quiltColor = this.toTexture(canvas, { srgb: true, repeat: [1.6, 1.6] })
+        this.items.quiltBump = this.toTexture(cBump, { srgb: false, repeat: [1.6, 1.6] })
+    }
+
+    generateCurtains() {
+        // Woven seafoam-sage & dusty rose-blush damask drapes (no bright polka-dots)
+        const makeCurtain = (baseHex, threadHex, damaskHex) => {
+            const s = 512
+            const { canvas, ctx } = this.createCanvas(s, s)
+            ctx.fillStyle = baseHex
+            ctx.fillRect(0, 0, s, s)
+
+            for (let x = 0; x < s; x += 2) {
+                ctx.fillStyle = x % 4 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.03)'
+                ctx.fillRect(x, 0, 1, s)
+            }
+            for (let y = 0; y < s; y += 3) {
+                ctx.fillStyle = threadHex
+                ctx.fillRect(0, y, s, 1)
+            }
+
+            const step = 72
+            for (let gx = 0; gx < s; gx += step) {
+                for (let gy = 0; gy < s; gy += step) {
+                    const offset = (gy / step) % 2 === 0 ? 0 : step * 0.5
+                    const cx = (gx + offset) % s
+                    const cy = gy + step * 0.5
+                    ctx.save()
+                    ctx.translate(cx, cy)
+                    ctx.fillStyle = damaskHex
+                    for (let p = 0; p < 4; p++) {
+                        ctx.rotate(Math.PI / 2)
+                        ctx.beginPath()
+                        ctx.moveTo(0, 0)
+                        ctx.quadraticCurveTo(8, -10, 0, -22)
+                        ctx.quadraticCurveTo(-8, -10, 0, 0)
+                        ctx.fill()
+                    }
+                    ctx.restore()
+                }
+            }
+            return this.toTexture(canvas, { srgb: true, repeat: [1.2, 2.5] })
+        }
+
+        this.items.curtainMint = makeCurtain('#93babc', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.11)')
+        this.items.curtainPink = makeCurtain('#d4aeb6', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.12)')
+
+        const { canvas: bCan, ctx: bCtx } = this.createCanvas(256, 256)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, 256, 256)
+        bCtx.fillStyle = 'rgba(205,205,205,0.22)'
+        for (let y = 0; y < 256; y += 3) bCtx.fillRect(0, y, 256, 1)
+        this.items.curtainBump = this.toTexture(bCan, { srgb: false, repeat: [3, 4] })
+    }
+
+    generatePortrait() {
+        // Rich painterly oil canvas portrait matching frame_001.png (organic brushstrokes, realistic head/turban proportions)
+        const w = 384
+        const h = 512
+        const { canvas, ctx } = this.createCanvas(w, h)
+
+        const bg = ctx.createRadialGradient(w * 0.5, h * 0.34, 18, w * 0.5, h * 0.5, w * 0.85)
+        bg.addColorStop(0, '#c86e3d')
+        bg.addColorStop(0.55, '#914222')
+        bg.addColorStop(1, '#542211')
+        ctx.fillStyle = bg
+        ctx.fillRect(0, 0, w, h)
+
+        // Painterly canvas grain & soft backdrop bokeh variation
+        for (let i = 0; i < 650; i++) {
+            const bx = this.hash(i * 3.7) * w
+            const by = this.hash(i * 9.1) * h
+            const br = 8 + this.hash(i * 2.1) * 18
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,190,140,0.025)' : 'rgba(40,12,6,0.03)'
+            ctx.beginPath()
+            ctx.arc(bx, by, br, 0, Math.PI * 2)
+            ctx.fill()
+        }
+
+        // Dark tailored coat shoulders with organic lapel curve
+        const coatGrad = ctx.createLinearGradient(0, 240, w, h)
+        coatGrad.addColorStop(0, '#3a3432')
+        coatGrad.addColorStop(0.5, '#25201f')
+        coatGrad.addColorStop(1, '#161313')
+        ctx.fillStyle = coatGrad
+        ctx.beginPath()
+        ctx.moveTo(32, h)
+        ctx.bezierCurveTo(44, 320, 88, 258, 142, 246)
+        ctx.lineTo(242, 246)
+        ctx.bezierCurveTo(296, 258, 340, 320, 352, h)
+        ctx.closePath()
+        ctx.fill()
+
+        // Inner vest + tie + shirt V
+        ctx.fillStyle = '#151315'
+        ctx.beginPath()
+        ctx.moveTo(156, 248); ctx.lineTo(228, 248); ctx.lineTo(208, h); ctx.lineTo(176, h)
+        ctx.closePath(); ctx.fill()
+
+        ctx.fillStyle = '#dcd5cc'
+        ctx.beginPath()
+        ctx.moveTo(175, 246); ctx.lineTo(209, 246); ctx.lineTo(192, 294)
+        ctx.closePath(); ctx.fill()
+
+        ctx.fillStyle = '#222023'
+        ctx.beginPath()
+        ctx.moveTo(188, 258); ctx.lineTo(196, 258); ctx.lineTo(200, 412); ctx.lineTo(192, 426); ctx.lineTo(184, 412)
+        ctx.closePath(); ctx.fill()
+
+        // Draped ivory wool shawl with soft fold lighting
+        const drawShawlSide = (dir) => {
+            const sx = 192 + dir * 44
+            const grad = ctx.createLinearGradient(sx - 30, 250, sx + 30, 460)
+            grad.addColorStop(0, '#ede4d8')
+            grad.addColorStop(0.5, '#d6cabd')
+            grad.addColorStop(1, '#b8aa98')
+            ctx.fillStyle = grad
+            ctx.beginPath()
+            ctx.moveTo(192 + dir * 34, 244)
+            ctx.bezierCurveTo(192 + dir * 82, 290, 192 + dir * 84, 390, 192 + dir * 70, 480)
+            ctx.lineTo(192 + dir * 24, 480)
+            ctx.bezierCurveTo(192 + dir * 32, 390, 192 + dir * 28, 295, 192 + dir * 18, 250)
+            ctx.closePath(); ctx.fill()
+
+            ctx.strokeStyle = 'rgba(115, 95, 78, 0.34)'
+            ctx.lineWidth = 2.5
+            ctx.beginPath()
+            ctx.moveTo(192 + dir * 42, 266)
+            ctx.quadraticCurveTo(192 + dir * 64, 350, 192 + dir * 50, 462)
+            ctx.stroke()
+        }
+        drawShawlSide(-1)
+        drawShawlSide(1)
+
+        // Warm shaded face & neck
+        ctx.fillStyle = '#8d5b3f'
+        ctx.fillRect(172, 204, 40, 48)
+
+        const skinGrad = ctx.createRadialGradient(184, 158, 8, 192, 168, 52)
+        skinGrad.addColorStop(0, '#cf9773')
+        skinGrad.addColorStop(0.65, '#ad7453')
+        skinGrad.addColorStop(1, '#794a32')
+        ctx.fillStyle = skinGrad
+        ctx.beginPath()
+        ctx.ellipse(192, 168, 37, 46, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Cheek & forehead warm oil highlights
+        ctx.fillStyle = 'rgba(240, 195, 165, 0.16)'
+        ctx.beginPath()
+        ctx.ellipse(177, 166, 10, 8, 0, 0, Math.PI * 2)
+        ctx.ellipse(207, 166, 10, 8, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Natural soft silver-grey beard with tapered bristles
+        const beardGrad = ctx.createLinearGradient(156, 174, 228, 246)
+        beardGrad.addColorStop(0, '#ebe7e0')
+        beardGrad.addColorStop(0.6, '#cfcac1')
+        beardGrad.addColorStop(1, '#a9a298')
+        ctx.fillStyle = beardGrad
+        ctx.beginPath()
+        ctx.moveTo(156, 170)
+        ctx.bezierCurveTo(154, 214, 172, 240, 192, 246)
+        ctx.bezierCurveTo(212, 240, 230, 214, 228, 170)
+        ctx.quadraticCurveTo(212, 194, 192, 191)
+        ctx.quadraticCurveTo(172, 194, 156, 170)
+        ctx.closePath(); ctx.fill()
+
+        ctx.strokeStyle = 'rgba(130, 124, 115, 0.42)'
+        ctx.lineWidth = 1.4
+        for (let b = -24; b <= 24; b += 5) {
+            ctx.beginPath()
+            ctx.moveTo(192 + b, 188)
+            ctx.quadraticCurveTo(192 + b * 0.8, 218, 192 + b * 0.35, 242)
+            ctx.stroke()
+        }
+
+        // Nose & eyes with realistic shadow modeling
+        ctx.fillStyle = 'rgba(105, 58, 36, 0.44)'
+        ctx.beginPath()
+        ctx.moveTo(192, 148); ctx.lineTo(197, 174); ctx.lineTo(187, 174)
+        ctx.closePath(); ctx.fill()
+
+        ctx.fillStyle = '#2d1a11'
+        ctx.beginPath()
+        ctx.ellipse(176, 157, 4.6, 2.7, 0, 0, Math.PI * 2)
+        ctx.ellipse(208, 157, 4.6, 2.7, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.fillStyle = 'rgba(255,255,255,0.65)'
+        ctx.beginPath()
+        ctx.arc(177, 156, 1.1, 0, Math.PI * 2)
+        ctx.arc(209, 156, 1.1, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Traditional Sikh Patiala Pagri (turban) with crisp V-apex and layered folds
+        const turbanGrad = ctx.createRadialGradient(184, 96, 10, 192, 108, 56)
+        turbanGrad.addColorStop(0, '#fcfaf6')
+        turbanGrad.addColorStop(0.75, '#e7e2d9')
+        turbanGrad.addColorStop(1, '#c2bbb0')
+        ctx.fillStyle = turbanGrad
+        ctx.beginPath()
+        ctx.moveTo(148, 138)
+        ctx.bezierCurveTo(142, 92, 166, 68, 192, 66)
+        ctx.bezierCurveTo(218, 68, 242, 92, 236, 138)
+        ctx.lineTo(192, 124)
+        ctx.closePath(); ctx.fill()
+
+        ctx.strokeStyle = 'rgba(135, 126, 116, 0.55)'
+        ctx.lineWidth = 2.4
+        ctx.beginPath()
+        ctx.moveTo(149, 134); ctx.lineTo(218, 90)
+        ctx.moveTo(235, 134); ctx.lineTo(166, 90)
+        ctx.moveTo(152, 120); ctx.lineTo(212, 80)
+        ctx.moveTo(232, 120); ctx.lineTo(172, 80)
+        ctx.stroke()
+
+        // Folded hands
+        ctx.fillStyle = '#ba8362'
+        ctx.beginPath()
+        ctx.ellipse(192, 474, 34, 18, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        // Subtle framed glass diagonal specular sheen & canvas micro-weave
+        const glassSheen = ctx.createLinearGradient(0, 0, w, h)
+        glassSheen.addColorStop(0, 'rgba(255,255,255,0.0)')
+        glassSheen.addColorStop(0.32, 'rgba(255,255,255,0.09)')
+        glassSheen.addColorStop(0.42, 'rgba(255,255,255,0.02)')
+        glassSheen.addColorStop(1, 'rgba(255,255,255,0.0)')
+        ctx.fillStyle = glassSheen
+        ctx.fillRect(0, 0, w, h)
+
+        this.items.portrait = this.toTexture(canvas, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+    }
+
+    generateWallPlaster() {
+        const s = 512
+        const { canvas, ctx } = this.createCanvas(s, s)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(s, s)
+
+        // Warm creamy eggshell plaster instead of stark cold white
+        ctx.fillStyle = '#ebe5da'
+        ctx.fillRect(0, 0, s, s)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, s, s)
+
+        for (let i = 0; i < 2800; i++) {
+            const x = this.hash(i * 1.3) * s
+            const y = this.hash(i * 2.7) * s
+            const r = 1 + this.hash(i) * 3
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,242,0.04)' : 'rgba(120,115,108,0.035)'
+            ctx.fillRect(x, y, r, r)
+            bCtx.fillStyle = i % 2 === 0 ? 'rgba(145,145,145,0.2)' : 'rgba(110,110,110,0.2)'
+            bCtx.fillRect(x, y, r, r)
+        }
+
+        this.items.wallColor = this.toTexture(canvas, { srgb: true, repeat: [2, 2] })
+        this.items.wallBump = this.toTexture(cBump, { srgb: false, repeat: [2, 2] })
+    }
+
+    generateWallAoMaps() {
+        const buildWallAo = (patches) => {
+            const s = 512
+            const { canvas, ctx } = this.createCanvas(s, s)
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(0, 0, s, s)
+
+            // Wide soft corner, floor, and ceiling AO gradient (like Cycles indirect shadow!)
+            ctx.save()
+            ctx.filter = 'blur(34px)'
+            ctx.strokeStyle = 'rgba(0,0,0,0.72)'
+            ctx.lineWidth = 48
+            ctx.strokeRect(0, 0, s, s)
+            ctx.restore()
+
+            for (const p of patches) {
+                ctx.save()
+                ctx.filter = `blur(${p.blur || 22}px)`
+                ctx.fillStyle = `rgba(0,0,0,${p.alpha || 0.62})`
+                if (p.circle) {
+                    ctx.beginPath()
+                    ctx.arc(p.x * s, (1 - p.y) * s, p.r * s, 0, Math.PI * 2)
+                    ctx.fill()
+                } else {
+                    ctx.fillRect(p.x * s, (1 - p.y - p.h) * s, p.w * s, p.h * s)
+                }
+                ctx.restore()
+            }
+            return this.toTexture(canvas, {
+                srgb: false,
+                wrap: THREE.ClampToEdgeWrapping,
+                channel: 1
+            })
+        }
+
+        this.items.aoNorth = buildWallAo([
+            { x: 0.70, y: 0.0, w: 0.29, h: 0.69, blur: 24, alpha: 0.72 },
+            { x: 0.76, y: 0.65, w: 0.19, h: 0.27, blur: 16, alpha: 0.56 },
+            { x: 0.14, y: 0.77, w: 0.45, h: 0.05, blur: 14, alpha: 0.46 }
+        ])
+
+        this.items.aoWest = buildWallAo([
+            { x: 0.50, y: 0.0, w: 0.45, h: 0.36, blur: 24, alpha: 0.68 },
+            { x: 0.12, y: 0.0, w: 0.18, h: 0.30, blur: 18, alpha: 0.58 },
+            { x: 0.69, y: 0.76, circle: true, r: 0.06, blur: 14, alpha: 0.56 }
+        ])
+
+        this.items.aoSouth = buildWallAo([
+            { x: 0.0, y: 0.0, w: 0.64, h: 0.97, blur: 26, alpha: 0.66 },
+            { x: 0.67, y: 0.72, w: 0.30, h: 0.05, blur: 14, alpha: 0.46 }
+        ])
+
+        this.items.aoEast = buildWallAo([
+            { x: 0.30, y: 0.37, w: 0.36, h: 0.28, blur: 22, alpha: 0.66 },
+            { x: 0.49, y: 0.79, circle: true, r: 0.068, blur: 14, alpha: 0.54 },
+            { x: 0.67, y: 0.49, w: 0.13, h: 0.05, blur: 14, alpha: 0.58 }
+        ])
+    }
+
+    generateCorridorTiles() {
+        const s = 256
+        const { canvas, ctx } = this.createCanvas(s, s)
+        ctx.fillStyle = '#dddad2'
+        ctx.fillRect(0, 0, s, s)
+
+        const step = 64
+        for (let x = 0; x < s; x += step) {
+            for (let y = 0; y < s; y += step) {
+                const cx = x + step * 0.5
+                const cy = y + step * 0.5
+                ctx.strokeStyle = '#9ca2a8'
+                ctx.lineWidth = 4
+                ctx.beginPath()
+                ctx.arc(cx, cy, step * 0.34, 0, Math.PI * 2)
+                ctx.stroke()
+
+                ctx.fillStyle = 'rgba(130, 136, 142, 0.22)'
+                ctx.beginPath()
+                ctx.moveTo(cx, y + 6)
+                ctx.lineTo(x + step - 6, cy)
+                ctx.lineTo(cx, y + step - 6)
+                ctx.lineTo(x + 6, cy)
+                ctx.closePath()
+                ctx.fill()
+            }
+        }
+        this.items.corridorTile = this.toTexture(canvas, { srgb: true, repeat: [2, 3] })
+    }
+
+    generateClockDial() {
+        // High-contrast crisp dial with clean spacing (zero moire!)
+        const s = 512
+        const cx = s * 0.5
+        const cy = s * 0.5
+        const { canvas, ctx } = this.createCanvas(s, s)
+
+        ctx.fillStyle = '#f5f6f8'
+        ctx.fillRect(0, 0, s, s)
+
+        const grad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 240)
+        grad.addColorStop(0, '#ffffff')
+        grad.addColorStop(0.75, '#e8ebef')
+        grad.addColorStop(1, '#c3c8cf')
+        ctx.beginPath()
+        ctx.arc(cx, cy, 240, 0, Math.PI * 2)
+        ctx.fillStyle = grad
+        ctx.fill()
+
+        // Clean 12 hour ticks only (crisp & readable at diorama scale without radial aliasing!)
+        for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2 - Math.PI / 2
+            ctx.strokeStyle = '#1f2228'
+            ctx.lineWidth = i % 3 === 0 ? 8 : 5
+            ctx.lineCap = 'round'
+            ctx.beginPath()
+            ctx.moveTo(cx + Math.cos(ang) * 195, cy + Math.sin(ang) * 195)
+            ctx.lineTo(cx + Math.cos(ang) * 222, cy + Math.sin(ang) * 222)
+            ctx.stroke()
+        }
+
+        ctx.fillStyle = '#1d1f24'
+        ctx.font = '700 36px Inter, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        for (let h = 1; h <= 12; h++) {
+            const ang = (h / 12) * Math.PI * 2 - Math.PI / 2
+            ctx.fillText(String(h), cx + Math.cos(ang) * 150, cy + Math.sin(ang) * 150)
+        }
+
+        this.items.clockDial = this.toTexture(canvas, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+    }
+
+    generateGiftBox() {
+        const s = 256
+        const { canvas, ctx } = this.createCanvas(s, s)
+        const grad = ctx.createLinearGradient(0, 0, s, s)
+        grad.addColorStop(0, '#c6502b')
+        grad.addColorStop(0.5, '#d98f32')
+        grad.addColorStop(1, '#a83c24')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, s, s)
+
+        ctx.strokeStyle = 'rgba(255, 224, 140, 0.42)'
+        ctx.lineWidth = 4
+        for (let i = -s; i < s * 2; i += 32) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + s, s); ctx.stroke()
+        }
+        ctx.fillStyle = '#dcb352'
+        ctx.fillRect(s * 0.45, 0, s * 0.10, s)
+        ctx.fillRect(0, s * 0.45, s, s * 0.10)
+
+        this.items.giftBox = this.toTexture(canvas, { srgb: true })
+    }
+
+    generateEnergySticker() {
+        const w = 128
+        const h = 64
+        const { canvas, ctx } = this.createCanvas(w, h)
+        ctx.fillStyle = '#eef2ee'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#2d8a4e'
+        ctx.fillRect(6, 6, 48, 12)
+        ctx.fillStyle = '#7db838'
+        ctx.fillRect(6, 22, 62, 10)
+        ctx.fillStyle = '#e6b82c'
+        ctx.fillRect(6, 36, 76, 10)
+        ctx.fillStyle = '#384048'
+        ctx.fillRect(88, 8, 32, 48)
+        this.items.energySticker = this.toTexture(canvas, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+    }
+}

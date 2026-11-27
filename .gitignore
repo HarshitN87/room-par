@@ -9,6 +9,9 @@ dist-ssr/
 build/
 out/
 
+# Local source media (keep large local room reference video outside git)
+*.mp4
+
 # Vite
 *.local
 vite.config.*.timestamp*

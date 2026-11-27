@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: './',
-  build: {
-    outDir: 'dist',
-    assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 1200
-  }
+    root: '.',
+    publicDir: 'static',
+    server: {
+        host: true,
+        open: false
+    },
+    build: {
+        outDir: 'dist',
+        emptyOutDir: true,
+        sourcemap: false
+    }
 })
