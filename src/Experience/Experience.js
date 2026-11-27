@@ -125,7 +125,7 @@ export default class Experience {
         fRoom
             .addBinding(params, 'tvChannel', {
                 label: 'Smart TV',
-                options: { 'Lo-Fi Sunset': 0, 'Bouncing Logo': 1, 'Aurora Wave': 2, 'Standby Off': 3 }
+                options: { 'Cosmic Lounge': 0, 'Bouncing Logo': 1, 'Retro Sunset': 2, 'Standby Off': 3 }
             })
             .on('change', (ev) => {
                 this.world.furnitureSE.tvChannel = ev.value

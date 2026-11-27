@@ -56,7 +56,7 @@ export default class Textures {
         const { canvas: cRough, ctx: rCtx } = this.createCanvas(size, size)
         const { canvas: cBump, ctx: bCtx } = this.createCanvas(size, size)
 
-        ctx.fillStyle = '#ddd1bc'
+        ctx.fillStyle = '#cbb99d'
         ctx.fillRect(0, 0, size, size)
         // Satin-glazed ceramic (~0.48 roughness so lights glow softly without mirror blowout)
         rCtx.fillStyle = '#7c7c7c'
@@ -64,21 +64,35 @@ export default class Textures {
         bCtx.fillStyle = '#bababa'
         bCtx.fillRect(0, 0, size, size)
 
-        const drawPinwheelTile = (ox, oy, s) => {
+        // Authentic single-motif 600mm geometric 3D-bevel pinwheel tile matching video frames (frame_001, frame_033):
+        // Four tiles meet at corners to form the 3D faceted 4-point cross-star between every cluster of pinwheels.
+        const drawTile = (ox, oy, s, rotStep = 0) => {
             const cx = ox + s * 0.5
             const cy = oy + s * 0.5
-            const rad = s * 0.41
+            const h = s * 0.5
+            const m = s * 0.145
+            const mInner = s * 0.188
 
-            ctx.fillStyle = '#c8b69b'
+            ctx.fillStyle = '#c4b194'
             ctx.fillRect(ox, oy, s, s)
 
-            const corners = [
-                [[ox, oy], [ox + s * 0.5, oy], [ox, oy + s * 0.5], '#9d866b'],
-                [[ox + s, oy], [ox + s * 0.5, oy], [ox + s, oy + s * 0.5], '#b7a285'],
-                [[ox + s, oy + s], [ox + s * 0.5, oy + s], [ox + s, oy + s * 0.5], '#867058'],
-                [[ox, oy + s], [ox + s * 0.5, oy + s], [ox, oy + s * 0.5], '#a89275']
+            // 1. 8 outer mitered 3D bevel triangles (2 per corner meeting on corner-to-center diagonals)
+            // Pairs across 4 adjacent tiles form the raised/chiseled 4-point cross star between pinwheels.
+            const cornerFacets = [
+                // Top-left corner (0,0) -> (h,0) & (0,h)
+                [[ox, oy], [ox + h, oy], [cx, cy], '#745a40'],
+                [[ox, oy], [ox, oy + h], [cx, cy], '#cab99e'],
+                // Top-right corner (s,0) -> (h,0) & (s,h)
+                [[ox + s, oy], [ox + h, oy], [cx, cy], '#9b815f'],
+                [[ox + s, oy], [ox + s, oy + h], [cx, cy], '#58422f'],
+                // Bottom-right corner (s,s) -> (s,h) & (h,s)
+                [[ox + s, oy + s], [ox + s, oy + h], [cx, cy], '#947856'],
+                [[ox + s, oy + s], [ox + h, oy + s], [cx, cy], '#725941'],
+                // Bottom-left corner (0,s) -> (h,s) & (0,h)
+                [[ox, oy + s], [ox + h, oy + s], [cx, cy], '#8f7453'],
+                [[ox, oy + s], [ox, oy + h], [cx, cy], '#b9a68b']
             ]
-            for (const [p1, p2, p3, col] of corners) {
+            for (const [p1, p2, p3, col] of cornerFacets) {
                 ctx.beginPath()
                 ctx.moveTo(p1[0], p1[1])
                 ctx.lineTo(p2[0], p2[1])
@@ -88,82 +102,101 @@ export default class Textures {
                 ctx.fill()
             }
 
+            // 2. Inset square framing step matching beveled mosaic tile border
+            ctx.save()
+            ctx.strokeStyle = 'rgba(218, 206, 186, 0.48)'
+            ctx.lineWidth = s * 0.018
+            ctx.strokeRect(ox + m, oy + m, s - m * 2, s - m * 2)
+            ctx.restore()
+
+            ctx.fillStyle = '#b19f82'
+            ctx.fillRect(ox + mInner, oy + mInner, s - mInner * 2, s - mInner * 2)
+
+            const spandrels = [
+                [[ox + mInner, oy + mInner], [cx, oy + mInner], [ox + mInner, cy], '#856e53'],
+                [[ox + s - mInner, oy + mInner], [cx, oy + mInner], [ox + s - mInner, cy], '#a28d70'],
+                [[ox + s - mInner, oy + s - mInner], [cx, oy + s - mInner], [ox + s - mInner, cy], '#6e5740'],
+                [[ox + mInner, oy + s - mInner], [cx, oy + s - mInner], [ox + mInner, cy], '#7b644a']
+            ]
+            for (const [p1, p2, p3, col] of spandrels) {
+                ctx.beginPath()
+                ctx.moveTo(p1[0], p1[1])
+                ctx.lineTo(p2[0], p2[1])
+                ctx.lineTo(p3[0], p3[1])
+                ctx.closePath()
+                ctx.fillStyle = col
+                ctx.fill()
+            }
+
+            // 3. Continuous 45-degree diagonal limestone ribbon diamond touching edge midpoints (frame_001)
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(ox, oy, s, s)
+            ctx.clip()
+
+            ctx.beginPath()
+            ctx.moveTo(cx, oy)
+            ctx.lineTo(ox + s, cy)
+            ctx.lineTo(cx, oy + s)
+            ctx.lineTo(ox, cy)
+            ctx.closePath()
+            ctx.fillStyle = '#97846a'
+            ctx.fill()
+            ctx.lineWidth = s * 0.044
+            ctx.strokeStyle = '#c9bda6'
+            ctx.stroke()
+            ctx.restore()
+
+            // 4. Inner circular starburst pinwheel (Dark / Cream / Soft-Stone wedges)
+            const rad = s * 0.345
             ctx.beginPath()
             ctx.arc(cx, cy, rad * 1.03, 0, Math.PI * 2)
-            ctx.fillStyle = '#d5c8b2'
+            ctx.fillStyle = '#c4b69e'
             ctx.fill()
 
-            const numWedges = 16
+            const wedgeShades = [
+                '#3d332a', '#ded5c2', '#a6947c',
+                '#4d4136', '#d8cdb8', '#98866f',
+                '#3d332a', '#ded5c2', '#a4927a',
+                '#4d4035', '#dbd0bc', '#9c8a72'
+            ]
+            const numWedges = wedgeShades.length
+            const baseRot = rotStep * (Math.PI * 0.5) - Math.PI / numWedges
             for (let i = 0; i < numWedges; i++) {
-                const a0 = (i / numWedges) * Math.PI * 2 - Math.PI / numWedges
-                const a1 = ((i + 1) / numWedges) * Math.PI * 2 - Math.PI / numWedges
+                const a0 = baseRot + (i / numWedges) * Math.PI * 2
+                const a1 = baseRot + ((i + 1) / numWedges) * Math.PI * 2
                 ctx.beginPath()
                 ctx.moveTo(cx, cy)
                 ctx.arc(cx, cy, rad, a0, a1)
                 ctx.closePath()
-                if (i % 2 === 0) {
-                    ctx.fillStyle = i % 4 === 0 ? '#473a30' : '#594a3d'
-                } else {
-                    ctx.fillStyle = i % 4 === 1 ? '#e2d7c2' : '#cfc1a9'
-                }
+                ctx.fillStyle = wedgeShades[i]
                 ctx.fill()
             }
+
+            // Faint micro-bevel shading in bump map for crisp grazing indoor light response
+            bCtx.save()
+            bCtx.strokeStyle = '#d4d4d4'
+            bCtx.lineWidth = s * 0.036
+            bCtx.beginPath()
+            bCtx.moveTo(cx, oy)
+            bCtx.lineTo(ox + s, cy)
+            bCtx.lineTo(cx, oy + s)
+            bCtx.lineTo(ox, cy)
+            bCtx.closePath()
+            bCtx.stroke()
+            bCtx.restore()
         }
 
-        const drawStarFacetTile = (ox, oy, s) => {
-            const cx = ox + s * 0.5
-            const cy = oy + s * 0.5
-            ctx.fillStyle = '#c8b79d'
-            ctx.fillRect(ox, oy, s, s)
-
-            const bgTris = [
-                [[ox, oy], [cx, oy], [ox, cy], '#baa88d'],
-                [[ox + s, oy], [cx, oy], [ox + s, cy], '#ddd1bc'],
-                [[ox + s, oy + s], [cx, oy + s], [ox + s, cy], '#9f876a'],
-                [[ox, oy + s], [cx, oy + s], [ox, cy], '#8b7359']
-            ]
-            for (const [p1, p2, p3, col] of bgTris) {
-                ctx.beginPath()
-                ctx.moveTo(p1[0], p1[1])
-                ctx.lineTo(p2[0], p2[1])
-                ctx.lineTo(p3[0], p3[1])
-                ctx.closePath()
-                ctx.fillStyle = col
-                ctx.fill()
-            }
-
-            const rOuter = s * 0.49
-            const rInner = s * 0.19
-            const starFacets = [
-                [[cx, cy], [cx, cy - rOuter], [cx - rInner, cy - rInner], '#dfd3bd'],
-                [[cx, cy], [cx, cy - rOuter], [cx + rInner, cy - rInner], '#987754'],
-                [[cx, cy], [cx + rOuter, cy], [cx + rInner, cy - rInner], '#c3ab89'],
-                [[cx, cy], [cx + rOuter, cy], [cx + rInner, cy + rInner], '#73563a'],
-                [[cx, cy], [cx, cy + rOuter], [cx + rInner, cy + rInner], '#ab8d6a'],
-                [[cx, cy], [cx, cy + rOuter], [cx - rInner, cy + rInner], '#5c4634'],
-                [[cx, cy], [cx - rOuter, cy], [cx - rInner, cy + rInner], '#cebda4'],
-                [[cx, cy], [cx - rOuter, cy], [cx - rInner, cy - rInner], '#886b4c']
-            ]
-            for (const [p1, p2, p3, col] of starFacets) {
-                ctx.beginPath()
-                ctx.moveTo(p1[0], p1[1])
-                ctx.lineTo(p2[0], p2[1])
-                ctx.lineTo(p3[0], p3[1])
-                ctx.closePath()
-                ctx.fillStyle = col
-                ctx.fill()
-            }
-        }
-
-        drawPinwheelTile(0, 0, half)
-        drawStarFacetTile(half, 0, half)
-        drawStarFacetTile(0, half, half)
-        drawPinwheelTile(half, half, half)
+        // 2x2 grid of 600mm tiles per texture unit (with subtle 90deg alternation like laid floor tiles)
+        drawTile(0, 0, half, 0)
+        drawTile(half, 0, half, 1)
+        drawTile(0, half, half, 2)
+        drawTile(half, half, half, 3)
 
         for (let i = 0; i < 4000; i++) {
             const x = this.hash(i) * size
             const y = this.hash(i + 999) * size
-            ctx.fillStyle = this.hash(i + 1999) > 0.5 ? 'rgba(255,250,240,0.03)' : 'rgba(40,30,20,0.03)'
+            ctx.fillStyle = this.hash(i + 1999) > 0.5 ? 'rgba(255,250,240,0.028)' : 'rgba(40,30,20,0.028)'
             ctx.fillRect(x, y, 3, 3)
         }
 
@@ -176,12 +209,12 @@ export default class Textures {
             }
         }
 
-        drawGrout(ctx, '#665848', 7)
-        drawGrout(rCtx, '#e5e5e5', 9)
-        drawGrout(bCtx, '#242424', 9)
+        drawGrout(ctx, '#685948', 5)
+        drawGrout(rCtx, '#e2e2e2', 7)
+        drawGrout(bCtx, '#323232', 7)
 
-        // Real-world tile proportion: ~40cm square tile across 3.7m x 3.9m floor (~4.6 x 4.85 2x2 repeats)
-        const repeat = [4.6, 4.85]
+        // Authentic room scale: large ~78cm x 78cm tiles across 3.7m x 3.9m room (~2.40 x 2.52 2x2 repeats => ~4.8 x 5.0 tiles total)
+        const repeat = [2.40, 2.52]
         this.items.floorColor = this.toTexture(cCol, { srgb: true, repeat })
         this.items.floorRoughness = this.toTexture(cRough, { srgb: false, repeat })
         this.items.floorBump = this.toTexture(cBump, { srgb: false, repeat })

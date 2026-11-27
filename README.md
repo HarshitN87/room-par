@@ -21,7 +21,7 @@ npm run preview
 - **Camera Views**: Smooth spherical transitions between `Overview`, `Bed`, `TV & Clock`, `Wardrobe & Door`, and `Ceiling`, plus drag orbit, right-drag pan, and scroll zoom.
 - **Lighting Moods & Toggles**: Switch between `Cozy`, `Day`, and `Cinema` lighting presets, toggle camera-facing `Cutaway` walls and the POP `Ceiling`, or open `Studio` (Tweakpane) controls.
 - **Interactive Details**:
-  - Smart TV with 4 selectable animated channels (`Lo-Fi Sunset`, `Bouncing Logo`, `Aurora Wave`, `Standby Off`)
+  - Smart TV with 4 selectable animated channels (`Cosmic Lounge`, `Bouncing Logo`, `Retro Sunset`, `Standby Off`)
   - Working real-time analog wall clock
   - Toggleable steel almirah, built-in honey wooden wardrobe door, and bedroom door
   - Clothes iron resting on the mahogany headboard shelf (click to rotate)

@@ -29,7 +29,7 @@ export default class FurnitureSouthEast {
         this.wardrobeOpen = false
         this.doorOpen = true
         this.tvChannel = 0
-        this.tvChannelNames = ['Lo-Fi Sunset', 'Bouncing Logo', 'Aurora Wave', 'Standby Off']
+        this.tvChannelNames = ['Cosmic Lounge', 'Bouncing Logo', 'Retro Sunset', 'Standby Off']
 
         this.bouncingLogo = { x: 180, y: 120, vx: 2.3, vy: 1.7 }
         this.lastTvDraw = 0
@@ -707,6 +707,96 @@ export default class FurnitureSouthEast {
         this.tvScreenMat.emissiveIntensity = 0.94
 
         if (this.tvChannel === 0) {
+            // Sleek Cosmic Lounge screensaver: deep OLED gradient, flowing aurora ribbons, drifting dust & bouncing studio badge
+            const bgGrad = ctx.createLinearGradient(0, 0, w, h)
+            bgGrad.addColorStop(0, '#050814')
+            bgGrad.addColorStop(0.55, '#0b1428')
+            bgGrad.addColorStop(1, '#070b18')
+            ctx.fillStyle = bgGrad
+            ctx.fillRect(0, 0, w, h)
+
+            const ribbonColors = [
+                'rgba(45, 212, 191, 0.24)',
+                'rgba(129, 140, 248, 0.22)',
+                'rgba(251, 146, 60, 0.16)'
+            ]
+            for (let b = 0; b < ribbonColors.length; b++) {
+                ctx.beginPath()
+                ctx.moveTo(0, h)
+                for (let x = 0; x <= w; x += 14) {
+                    const y = 135 + b * 24 + Math.sin(x * 0.014 + t * (1.1 + b * 0.22) + b * 1.4) * 26
+                    ctx.lineTo(x, y)
+                }
+                ctx.lineTo(w, h)
+                ctx.closePath()
+                ctx.fillStyle = ribbonColors[b]
+                ctx.fill()
+            }
+
+            for (let p = 0; p < 18; p++) {
+                const px = ((p * 89 + t * (12 + (p % 4) * 4)) % (w + 20)) - 10
+                const py = ((p * 53 - t * (8 + (p % 3) * 3)) % h + h) % h
+                ctx.fillStyle = `rgba(220, 242, 255, ${0.18 + 0.15 * Math.sin(t * 2 + p)})`
+                ctx.beginPath()
+                ctx.arc(px, py, 1.4 + (p % 2), 0, Math.PI * 2)
+                ctx.fill()
+            }
+
+            this.bouncingLogo.x += this.bouncingLogo.vx * 0.85
+            this.bouncingLogo.y += this.bouncingLogo.vy * 0.85
+            if (this.bouncingLogo.x > w - 134 || this.bouncingLogo.x < 12) this.bouncingLogo.vx *= -1
+            if (this.bouncingLogo.y > h - 54 || this.bouncingLogo.y < 12) this.bouncingLogo.vy *= -1
+
+            const hue = (186 + Math.sin(t * 0.55) * 38) % 360
+            ctx.fillStyle = `hsla(${hue}, 78%, 46%, 0.24)`
+            ctx.beginPath()
+            ctx.roundRect(this.bouncingLogo.x - 4, this.bouncingLogo.y - 4, 130, 48, 12)
+            ctx.fill()
+
+            ctx.fillStyle = `hsl(${hue}, 78%, 48%)`
+            ctx.beginPath()
+            ctx.roundRect(this.bouncingLogo.x, this.bouncingLogo.y, 122, 40, 10)
+            ctx.fill()
+
+            ctx.fillStyle = '#ffffff'
+            ctx.font = '700 16px Space Grotesk, sans-serif'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText('MY ROOM 3D', this.bouncingLogo.x + 61, this.bouncingLogo.y + 21)
+
+            // Subtle corner ambient visualizer bars
+            for (let bar = 0; bar < 5; bar++) {
+                const bh = 8 + (Math.sin(t * 4.2 + bar * 1.3) * 0.5 + 0.5) * 18
+                ctx.fillStyle = `hsla(${hue + bar * 12}, 85%, 68%, 0.65)`
+                ctx.fillRect(18 + bar * 9, h - 16 - bh, 5, bh)
+            }
+
+            this.tvBounceLight.color.setHSL(hue / 360, 0.78, 0.58)
+            this.tvBounceLight.intensity = 0.56
+        } else if (this.tvChannel === 1) {
+            ctx.fillStyle = '#090b16'
+            ctx.fillRect(0, 0, w, h)
+
+            this.bouncingLogo.x += this.bouncingLogo.vx
+            this.bouncingLogo.y += this.bouncingLogo.vy
+            if (this.bouncingLogo.x > w - 125 || this.bouncingLogo.x < 10) this.bouncingLogo.vx *= -1
+            if (this.bouncingLogo.y > h - 50 || this.bouncingLogo.y < 10) this.bouncingLogo.vy *= -1
+
+            const hue = (t * 45) % 360
+            ctx.fillStyle = `hsl(${hue}, 85%, 65%)`
+            ctx.beginPath()
+            ctx.roundRect(this.bouncingLogo.x, this.bouncingLogo.y, 118, 42, 10)
+            ctx.fill()
+
+            ctx.fillStyle = '#090b16'
+            ctx.font = '700 18px Space Grotesk, sans-serif'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText('MY ROOM 3D', this.bouncingLogo.x + 59, this.bouncingLogo.y + 22)
+
+            this.tvBounceLight.color.setHSL(hue / 360, 0.85, 0.6)
+            this.tvBounceLight.intensity = 0.62
+        } else {
             const grad = ctx.createLinearGradient(0, 0, 0, h)
             grad.addColorStop(0, '#140f33')
             grad.addColorStop(0.55, '#6e2760')
@@ -736,46 +826,6 @@ export default class FurnitureSouthEast {
 
             this.tvBounceLight.color.set('#ff6b98')
             this.tvBounceLight.intensity = 0.62 + Math.sin(t * 1.5) * 0.05
-        } else if (this.tvChannel === 1) {
-            ctx.fillStyle = '#090b16'
-            ctx.fillRect(0, 0, w, h)
-
-            this.bouncingLogo.x += this.bouncingLogo.vx
-            this.bouncingLogo.y += this.bouncingLogo.vy
-            if (this.bouncingLogo.x > w - 125 || this.bouncingLogo.x < 10) this.bouncingLogo.vx *= -1
-            if (this.bouncingLogo.y > h - 50 || this.bouncingLogo.y < 10) this.bouncingLogo.vy *= -1
-
-            const hue = (t * 45) % 360
-            ctx.fillStyle = `hsl(${hue}, 85%, 65%)`
-            ctx.beginPath()
-            ctx.roundRect(this.bouncingLogo.x, this.bouncingLogo.y, 118, 42, 10)
-            ctx.fill()
-
-            ctx.fillStyle = '#090b16'
-            ctx.font = '700 18px Space Grotesk, sans-serif'
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'middle'
-            ctx.fillText('MY ROOM 3D', this.bouncingLogo.x + 59, this.bouncingLogo.y + 22)
-
-            this.tvBounceLight.color.setHSL(hue / 360, 0.85, 0.6)
-            this.tvBounceLight.intensity = 0.62
-        } else {
-            ctx.fillStyle = '#071422'
-            ctx.fillRect(0, 0, w, h)
-            for (let b = 0; b < 4; b++) {
-                ctx.beginPath()
-                ctx.moveTo(0, h)
-                for (let x = 0; x <= w; x += 16) {
-                    const y = 115 + b * 24 + Math.sin(x * 0.015 + t * (1.2 + b * 0.25) + b) * 28
-                    ctx.lineTo(x, y)
-                }
-                ctx.lineTo(w, h)
-                ctx.closePath()
-                ctx.fillStyle = ['rgba(45,212,191,0.35)', 'rgba(99,102,241,0.3)', 'rgba(244,114,182,0.28)', 'rgba(56,189,248,0.25)'][b]
-                ctx.fill()
-            }
-            this.tvBounceLight.color.set('#38d9c0')
-            this.tvBounceLight.intensity = 0.62
         }
 
         // Subtle diagonal satin-glass reflection sheen painted safely in canvas (avoids PointLight specular blobs!)
