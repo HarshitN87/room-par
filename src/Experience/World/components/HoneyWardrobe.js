@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import gsap from 'gsap'
 import { ROOM } from '../../RoomConstants.js'
+import { mergeStaticMeshes } from '../../Utils/BuildHelpers.js'
 
 export default class HoneyWardrobe {
     constructor(shell, textures, interaction, onAnimate) {
@@ -12,10 +13,13 @@ export default class HoneyWardrobe {
         this.wardrobeOpen = false
 
         this.build()
+        mergeStaticMeshes(this.wGroup, { skipObjects: new Set([this.wardrobeDoorPivot, this.hitBox]) })
+        mergeStaticMeshes(this.wardrobeDoorPivot)
     }
 
     build() {
         const wGroup = new THREE.Group()
+        this.wGroup = wGroup
         const totalW = 2.12
         const depth = 0.54
         const totalH = 2.78
@@ -47,8 +51,8 @@ export default class HoneyWardrobe {
         })
         const trimWoodMat = new THREE.MeshStandardMaterial({ color: '#6b3e17', roughness: 0.56 })
         const innerWoodMat = new THREE.MeshStandardMaterial({ color: '#7a5228', roughness: 0.64 })
-        const chromeMat = new THREE.MeshStandardMaterial({ color: '#d0d6de', metalness: 0.65, roughness: 0.36 })
-        const brassMat = new THREE.MeshStandardMaterial({ color: '#b59252', metalness: 0.55, roughness: 0.42 })
+        const chromeMat = new THREE.MeshStandardMaterial({ color: '#d0d6de', metalness: 0.72, roughness: 0.30 })
+        const brassMat = new THREE.MeshStandardMaterial({ color: '#c49d56', metalness: 0.62, roughness: 0.38 })
         const darkSlotMat = new THREE.MeshStandardMaterial({ color: '#2b1b0e', roughness: 0.65 })
 
         const carcassBack = new THREE.Mesh(new THREE.BoxGeometry(totalW, totalH, 0.04), innerWoodMat)
@@ -68,7 +72,7 @@ export default class HoneyWardrobe {
         topGrainBump.rotation = Math.PI * 0.5
 
         const topCap = new THREE.Mesh(
-            new RoundedBoxGeometry(totalW + 0.022, 0.044, depth + 0.02, 3, 0.010),
+            new RoundedBoxGeometry(totalW + 0.022, 0.044, depth + 0.02, 2, 0.010),
             new THREE.MeshStandardMaterial({
                 map: topGrainColor,
                 bumpMap: topGrainBump,
@@ -94,14 +98,20 @@ export default class HoneyWardrobe {
 
         wGroup.add(carcassBack, sideL, sideR, topCap, topRevealTrim, kickplate, midDivider)
 
+        // Internal partition bays, steel closet rod, shelves & stacked linens
         for (const sy of [0.46, 0.90, 1.35, 1.84]) {
             const shelf = new THREE.Mesh(new THREE.BoxGeometry(totalW - 0.08, 0.024, depth - 0.08), innerWoodMat)
             shelf.position.set(0, sy, 0.02)
             wGroup.add(shelf)
         }
-        ['#9bc4c6', '#d8b4be', '#ede7de'].forEach((col, i) => {
+        const vertPart = new THREE.Mesh(new THREE.BoxGeometry(0.024, totalH - 0.10, depth - 0.08), innerWoodMat)
+        vertPart.position.set(0, totalH * 0.5, 0.02)
+        wGroup.add(vertPart)
+
+        const stackColors = ['#9bc4c6', '#d8b4be', '#ede7de']
+        stackColors.forEach((col, i) => {
             const g = new THREE.Mesh(
-                new RoundedBoxGeometry(0.30, 0.056, 0.26, 3, 0.015),
+                new RoundedBoxGeometry(0.30, 0.056, 0.26, 2, 0.014),
                 new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })
             )
             g.position.set(-0.62, 0.97 + i * 0.064, 0.04)
@@ -114,12 +124,12 @@ export default class HoneyWardrobe {
         const frontZ = -depth * 0.5 + 0.014
 
         const addHardware = (parent, x, y, z, hasKeys = false) => {
-            const plate = new THREE.Mesh(new RoundedBoxGeometry(0.026, 0.068, 0.008, 2, 0.003), chromeMat)
+            const plate = new THREE.Mesh(new RoundedBoxGeometry(0.028, 0.072, 0.008, 2, 0.003), chromeMat)
             plate.position.set(x, y - 0.012, z - 0.015)
-            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 12), chromeMat)
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 10), chromeMat)
             stem.rotation.x = Math.PI * 0.5
             stem.position.set(x, y + 0.006, z - 0.022)
-            const grip = new THREE.Mesh(new RoundedBoxGeometry(0.092, 0.018, 0.018, 2, 0.005), chromeMat)
+            const grip = new THREE.Mesh(new RoundedBoxGeometry(0.094, 0.018, 0.018, 2, 0.005), chromeMat)
             grip.position.set(x + 0.032, y + 0.006, z - 0.036)
             const kh = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.007, 10), darkSlotMat)
             kh.rotation.x = Math.PI * 0.5
@@ -148,7 +158,7 @@ export default class HoneyWardrobe {
                 wGroup.add(this.wardrobeDoorPivot)
 
                 const dMesh = new THREE.Mesh(
-                    new RoundedBoxGeometry(doorW - 0.014, lowerH, 0.024, 3, 0.005),
+                    new RoundedBoxGeometry(doorW - 0.014, lowerH, 0.024, 2, 0.005),
                     honeyWoodMat
                 )
                 dMesh.position.x = -(doorW - 0.014) * 0.5
@@ -156,10 +166,17 @@ export default class HoneyWardrobe {
                 dMesh.receiveShadow = true
                 this.wardrobeDoorPivot.add(dMesh)
 
+                for (const cupY of [-0.62, 0, 0.62]) {
+                    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.010, 10), chromeMat)
+                    cup.rotation.z = Math.PI * 0.5
+                    cup.position.set(-0.025, cupY, 0.015)
+                    this.wardrobeDoorPivot.add(cup)
+                }
+
                 addHardware(this.wardrobeDoorPivot, -doorW + 0.07, -0.02, 0)
             } else {
                 const lDoor = new THREE.Mesh(
-                    new RoundedBoxGeometry(doorW - 0.014, lowerH, 0.024, 3, 0.005),
+                    new RoundedBoxGeometry(doorW - 0.014, lowerH, 0.024, 2, 0.005),
                     honeyWoodMat
                 )
                 lDoor.position.set(cx, 0.05 + lowerH * 0.5, frontZ)
@@ -173,7 +190,7 @@ export default class HoneyWardrobe {
             }
 
             const uDoor = new THREE.Mesh(
-                new RoundedBoxGeometry(doorW - 0.014, upperH, 0.024, 3, 0.005),
+                new RoundedBoxGeometry(doorW - 0.014, upperH, 0.024, 2, 0.005),
                 honeyWoodMat
             )
             uDoor.position.set(cx, 1.885 + upperH * 0.5, frontZ)
@@ -186,17 +203,17 @@ export default class HoneyWardrobe {
             }
         }
 
-        const hitBox = new THREE.Mesh(
+        this.hitBox = new THREE.Mesh(
             new THREE.BoxGeometry(totalW, totalH, depth + 0.06),
             new THREE.MeshBasicMaterial({ visible: false })
         )
-        hitBox.position.set(0, totalH * 0.5, 0)
-        wGroup.add(hitBox)
+        this.hitBox.position.set(0, totalH * 0.5, 0)
+        wGroup.add(this.hitBox)
 
         this.interaction.register(wGroup, {
             title: 'Built-in Wooden Wardrobe',
             hint: () => (this.wardrobeOpen ? 'Click to close cabinet door' : 'Click to open cabinet door'),
-            hitTarget: hitBox,
+            hitTarget: this.hitBox,
             onClick: () => {
                 this.wardrobeOpen = !this.wardrobeOpen
                 if (this.onAnimate) this.onAnimate(750)

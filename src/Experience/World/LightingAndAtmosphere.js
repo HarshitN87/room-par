@@ -32,8 +32,8 @@ export default class LightingAndAtmosphere {
     }
 
     setupLights() {
-        // Warm-neutral balanced GI hemisphere (eliminates expensive LTC RectAreaLight shaders!)
-        this.hemiLight = new THREE.HemisphereLight('#dcd8f4', '#a37858', 1.08)
+        // Warm-neutral balanced GI hemisphere (eliminates expensive LTC RectAreaLight shaders & extra PointLights)
+        this.hemiLight = new THREE.HemisphereLight('#dcd8f4', '#b68967', 1.16)
         this.scene.add(this.hemiLight)
 
         // Steeper high key light so shadows hug furniture tightly without projecting tall spires across opposite East wall!
@@ -50,23 +50,18 @@ export default class LightingAndAtmosphere {
         this.keyLight.shadow.camera.bottom = -d
         this.keyLight.shadow.bias = -0.0006
         this.keyLight.shadow.normalBias = 0.025
-        this.keyLight.shadow.radius = 2.8
+        this.keyLight.shadow.radius = 2.6
         this.scene.add(this.keyLight)
 
         // Gentle warm-neutral rim fill light from SE to sculpt bevels without washing floor tiles
-        this.rimLight = new THREE.DirectionalLight('#ebe3d8', 0.38)
+        this.rimLight = new THREE.DirectionalLight('#ebe3d8', 0.44)
         this.rimLight.position.set(5.4, 5.2, 5.2)
         this.scene.add(this.rimLight)
 
-        // Non-shadow indoor multi-bounce warm peach fill
-        this.warmBounce = new THREE.PointLight('#ffbe85', 1.15, 9.5, 1.15)
-        this.warmBounce.position.set(0.15, 2.25, 0.25)
-        this.scene.add(this.warmBounce)
-
-        // Cool subtle window bounce fill along NW windows without RectAreaLight shader cost
-        this.windowFill = new THREE.PointLight('#cdd6f4', 0.32, 6.0, 1.35)
-        this.windowFill.position.set(-0.6, 1.75, -0.6)
-        this.scene.add(this.windowFill)
+        // Cheap secondary upward/window directional bounce replaces 2 PointLights for much faster fragment shaders
+        this.bounceDirLight = new THREE.DirectionalLight('#f7ede0', 0.56)
+        this.bounceDirLight.position.set(1.8, -3.5, 2.2)
+        this.scene.add(this.bounceDirLight)
     }
 
     setMood(mood) {
@@ -74,21 +69,18 @@ export default class LightingAndAtmosphere {
 
         if (mood === 'day') {
             this.hemiLight.color.set('#e8f2ff')
-            this.hemiLight.groundColor.set('#cbbba7')
-            this.hemiLight.intensity = 1.40
+            this.hemiLight.groundColor.set('#dfd4c6')
+            this.hemiLight.intensity = 1.48
 
             this.keyLight.color.set('#ffe6bf')
-            this.keyLight.intensity = 1.48
+            this.keyLight.intensity = 1.52
             this.keyLight.position.set(-4.0, 8.2, -2.6)
 
             this.rimLight.color.set('#dbe7ff')
-            this.rimLight.intensity = 0.52
+            this.rimLight.intensity = 0.56
 
-            this.warmBounce.color.set('#ffe4c4')
-            this.warmBounce.intensity = 1.05
-
-            this.windowFill.color.set('#dceeff')
-            this.windowFill.intensity = 0.78
+            this.bounceDirLight.color.set('#faf5ee')
+            this.bounceDirLight.intensity = 0.62
 
             this.backdropMat.uniforms.uTopColor.value.set('#2c3960')
             this.backdropMat.uniforms.uBottomColor.value.set('#141a30')
@@ -97,20 +89,17 @@ export default class LightingAndAtmosphere {
         } else if (mood === 'cinema') {
             this.hemiLight.color.set('#7c8ee6')
             this.hemiLight.groundColor.set('#442f46')
-            this.hemiLight.intensity = 0.68
+            this.hemiLight.intensity = 0.72
 
             this.keyLight.color.set('#6884e0')
-            this.keyLight.intensity = 0.46
+            this.keyLight.intensity = 0.48
             this.keyLight.position.set(-3.4, 7.0, -3.0)
 
             this.rimLight.color.set('#8697f0')
-            this.rimLight.intensity = 0.54
+            this.rimLight.intensity = 0.56
 
-            this.warmBounce.color.set('#87649c')
-            this.warmBounce.intensity = 0.28
-
-            this.windowFill.color.set('#5e7ae6')
-            this.windowFill.intensity = 0.48
+            this.bounceDirLight.color.set('#7566a8')
+            this.bounceDirLight.intensity = 0.24
 
             this.backdropMat.uniforms.uTopColor.value.set('#181c3a')
             this.backdropMat.uniforms.uBottomColor.value.set('#0a0c1a')
@@ -118,21 +107,18 @@ export default class LightingAndAtmosphere {
             this.backdropMat.uniforms.uGlowStrength.value = 0.44
         } else {
             this.hemiLight.color.set('#e2def6')
-            this.hemiLight.groundColor.set('#b88e6d')
-            this.hemiLight.intensity = 1.18
+            this.hemiLight.groundColor.set('#dbc8b4')
+            this.hemiLight.intensity = 1.24
 
             this.keyLight.color.set('#ffe4be')
-            this.keyLight.intensity = 0.86
+            this.keyLight.intensity = 0.90
             this.keyLight.position.set(-2.1, 10.6, -1.7)
 
             this.rimLight.color.set('#ebe3d8')
-            this.rimLight.intensity = 0.40
+            this.rimLight.intensity = 0.44
 
-            this.warmBounce.color.set('#ffc18a')
-            this.warmBounce.intensity = 1.16
-
-            this.windowFill.color.set('#c4cae8')
-            this.windowFill.intensity = 0.28
+            this.bounceDirLight.color.set('#f7ede0')
+            this.bounceDirLight.intensity = 0.56
 
             this.backdropMat.uniforms.uTopColor.value.set('#272b4d')
             this.backdropMat.uniforms.uBottomColor.value.set('#111324')

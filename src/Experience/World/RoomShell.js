@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { ROOM } from '../RoomConstants.js'
+import { mergeStaticMeshes } from '../Utils/BuildHelpers.js'
 
 export default class RoomShell {
     constructor(scene, textures, renderer) {
@@ -247,6 +248,8 @@ export default class RoomShell {
         skyPlate.position.z = -0.038
         winGroup.add(skyPlate)
         this.windowBackdrops.push(skyMat)
+
+        mergeStaticMeshes(winGroup, { skipObjects: new Set([skyPlate]) })
     }
 
     buildWalls() {
@@ -398,11 +401,11 @@ export default class RoomShell {
         corrGroup.add(archWall)
 
         // Bright patterned ceramic tiled corridor wall seen through the arched opening (frame_033)
-        const backAlcoveMat = new THREE.MeshStandardMaterial({
+        this.hallwayAlcoveMat = new THREE.MeshStandardMaterial({
             map: this.textures.items.corridorTile,
             color: '#ebe6dc',
-            emissive: '#38342d',
-            emissiveIntensity: 0.22,
+            emissive: '#4d4131',
+            emissiveIntensity: 0.34,
             roughness: 0.65
         })
         const backAlcove = new THREE.Mesh(
@@ -413,16 +416,11 @@ export default class RoomShell {
                 this.cutEdgeMat,
                 this.cutEdgeMat,
                 this.cutEdgeMat,
-                backAlcoveMat
+                this.hallwayAlcoveMat
             ]
         )
         backAlcove.position.set(0, corrH * 0.5, corrLen + 0.03)
         corrGroup.add(backAlcove)
-
-        // Warm hallway illumination showcasing the corridor archway & ceramic pattern
-        this.hallwayLight = new THREE.PointLight('#ffe0ad', 0.85, 3.2, 1.5)
-        this.hallwayLight.position.set(0, 1.85, corrLen * 0.48)
-        corrGroup.add(this.hallwayLight)
     }
 
     setMood(mood) {
@@ -441,8 +439,8 @@ export default class RoomShell {
                 mat.emissiveIntensity = 0.08
             }
         }
-        if (this.hallwayLight) {
-            this.hallwayLight.intensity = mood === 'cinema' ? 0.14 : mood === 'day' ? 0.48 : 0.36
+        if (this.hallwayAlcoveMat) {
+            this.hallwayAlcoveMat.emissiveIntensity = mood === 'cinema' ? 0.12 : mood === 'day' ? 0.44 : 0.34
         }
     }
 

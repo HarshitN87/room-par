@@ -38,6 +38,14 @@ export default class Experience {
         this.sizes.on('resize', () => this.resize())
         this.time.on('tick', () => this.update())
 
+        // Pre-compile shaders for hidden cutaway walls & ceiling once behind the loader so first camera rotation never stalls
+        this.world.shell.northGroup.visible = true
+        this.world.shell.southGroup.visible = true
+        this.world.shell.westGroup.visible = true
+        this.world.shell.eastGroup.visible = true
+        this.world.shell.ceilingGroup.visible = true
+        this.renderer.instance.compile(this.scene, this.camera.instance)
+
         // Render first frame then reveal smoothly
         this.update()
         const loader = document.getElementById('loader')
@@ -93,6 +101,7 @@ export default class Experience {
             autoCutaway: true,
             showCeiling: false,
             exposure: 1.06,
+            quality: 'balanced',
             fps: '60 fps',
             drawCalls: '0'
         }
@@ -156,6 +165,12 @@ export default class Experience {
             })
 
         const fPerf = this.pane.addFolder({ title: 'Performance', expanded: true })
+        fPerf
+            .addBinding(params, 'quality', {
+                label: 'Render Scale',
+                options: { 'Eco (1.0x)': 'eco', 'Balanced (1.25x)': 'balanced', 'Ultra (1.5x)': 'ultra' }
+            })
+            .on('change', (ev) => this.renderer.setPixelQuality(ev.value))
         fPerf.addBinding(params, 'fps', { label: 'Frame Rate', readonly: true })
         fPerf.addBinding(params, 'drawCalls', { label: 'Draw Calls', readonly: true })
     }

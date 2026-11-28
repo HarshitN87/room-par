@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import gsap from 'gsap'
 import normalizeWheel from 'normalize-wheel'
 import Experience from './Experience.js'
 
@@ -49,7 +48,7 @@ export default class Navigation {
         this.config = this.experience.config
         this.time = this.experience.time
 
-        this.activeTween = null
+        this.presetTransition = null
         this.hasMovedDuringPointer = false
 
         this.setView()
@@ -99,10 +98,7 @@ export default class Navigation {
 
     bindEvents() {
         this.onDown = (x, y, alternative = false) => {
-            if (this.activeTween) {
-                this.activeTween.kill()
-                this.activeTween = null
-            }
+            this.presetTransition = null
             this.view.drag.isDown = true
             this.view.drag.alternative = alternative
             this.view.drag.previous.x = x
@@ -194,10 +190,6 @@ export default class Navigation {
         const preset = CAMERA_PRESETS[name]
         if (!preset) return
 
-        if (this.activeTween) {
-            this.activeTween.kill()
-        }
-
         // Normalize target theta for shortest rotational path using Euclidean modulo
         let targetTheta = preset.theta
         const currentTheta = this.view.spherical.smoothed.theta
@@ -205,87 +197,88 @@ export default class Navigation {
         const diff = ((((targetTheta - currentTheta + Math.PI) % twoPi) + twoPi) % twoPi) - Math.PI
         targetTheta = currentTheta + diff
 
-        const proxy = {
-            radius: this.view.spherical.smoothed.radius,
-            phi: this.view.spherical.smoothed.phi,
-            theta: currentTheta,
-            tx: this.view.target.smoothed.x,
-            ty: this.view.target.smoothed.y,
-            tz: this.view.target.smoothed.z
-        }
-
-        const applyProxy = () => {
-            this.view.spherical.value.radius = proxy.radius
-            this.view.spherical.value.phi = proxy.phi
-            this.view.spherical.value.theta = proxy.theta
-            this.view.target.value.set(proxy.tx, proxy.ty, proxy.tz)
-
-            this.view.spherical.smoothed.radius = proxy.radius
-            this.view.spherical.smoothed.phi = proxy.phi
-            this.view.spherical.smoothed.theta = proxy.theta
-            this.view.target.smoothed.set(proxy.tx, proxy.ty, proxy.tz)
-        }
-
-        this.activeTween = gsap.to(proxy, {
-            radius: preset.radius,
-            phi: preset.phi,
-            theta: targetTheta,
-            tx: preset.target.x,
-            ty: preset.target.y,
-            tz: preset.target.z,
-            duration: 0.72,
-            ease: 'power2.inOut',
-            onUpdate: applyProxy,
-            onComplete: () => {
-                proxy.radius = preset.radius
-                proxy.phi = preset.phi
-                proxy.theta = targetTheta
-                proxy.tx = preset.target.x
-                proxy.ty = preset.target.y
-                proxy.tz = preset.target.z
-                applyProxy()
-                this.activeTween = null
+        this.presetTransition = {
+            startTime: performance.now(),
+            duration: 500,
+            from: {
+                radius: this.view.spherical.smoothed.radius,
+                phi: this.view.spherical.smoothed.phi,
+                theta: currentTheta,
+                tx: this.view.target.smoothed.x,
+                ty: this.view.target.smoothed.y,
+                tz: this.view.target.smoothed.z
+            },
+            to: {
+                radius: preset.radius,
+                phi: preset.phi,
+                theta: targetTheta,
+                tx: preset.target.x,
+                ty: preset.target.y,
+                tz: preset.target.z
             }
-        })
+        }
     }
 
     update() {
-        // Zoom
-        this.view.spherical.value.radius += this.view.zoom.delta * this.view.zoom.sensitivity
-        this.view.spherical.value.radius = Math.min(
-            Math.max(this.view.spherical.value.radius, this.view.spherical.limits.radius.min),
-            this.view.spherical.limits.radius.max
-        )
+        if (this.presetTransition) {
+            const { startTime, duration, from, to } = this.presetTransition
+            const rawT = Math.min(1, Math.max(0, (performance.now() - startTime) / duration))
+            const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2
 
-        // Drag
-        if (this.view.drag.alternative) {
-            const up = new THREE.Vector3(0, 1, 0)
-            const right = new THREE.Vector3(-1, 0, 0)
-            up.applyQuaternion(this.camera.instance.quaternion)
-            right.applyQuaternion(this.camera.instance.quaternion)
-            up.multiplyScalar(this.view.drag.delta.y * 0.0045)
-            right.multiplyScalar(this.view.drag.delta.x * 0.0045)
+            const r = from.radius + (to.radius - from.radius) * t
+            const phi = from.phi + (to.phi - from.phi) * t
+            const theta = from.theta + (to.theta - from.theta) * t
+            const tx = from.tx + (to.tx - from.tx) * t
+            const ty = from.ty + (to.ty - from.ty) * t
+            const tz = from.tz + (to.tz - from.tz) * t
 
-            this.view.target.value.add(up).add(right)
-            this.view.target.value.x = Math.min(Math.max(this.view.target.value.x, this.view.target.limits.x.min), this.view.target.limits.x.max)
-            this.view.target.value.y = Math.min(Math.max(this.view.target.value.y, this.view.target.limits.y.min), this.view.target.limits.y.max)
-            this.view.target.value.z = Math.min(Math.max(this.view.target.value.z, this.view.target.limits.z.min), this.view.target.limits.z.max)
+            this.view.spherical.value.set(r, phi, theta)
+            this.view.spherical.smoothed.set(r, phi, theta)
+            this.view.target.value.set(tx, ty, tz)
+            this.view.target.smoothed.set(tx, ty, tz)
+
+            this.view.drag.delta.x = 0
+            this.view.drag.delta.y = 0
+            this.view.zoom.delta = 0
+
+            if (rawT >= 1) {
+                this.presetTransition = null
+            }
         } else {
-            this.view.spherical.value.theta -= (this.view.drag.delta.x * this.view.drag.sensitivity) / this.config.smallestSide
-            this.view.spherical.value.phi -= (this.view.drag.delta.y * this.view.drag.sensitivity) / this.config.smallestSide
-
-            this.view.spherical.value.phi = Math.min(
-                Math.max(this.view.spherical.value.phi, this.view.spherical.limits.phi.min),
-                this.view.spherical.limits.phi.max
+            // Zoom
+            this.view.spherical.value.radius += this.view.zoom.delta * this.view.zoom.sensitivity
+            this.view.spherical.value.radius = Math.min(
+                Math.max(this.view.spherical.value.radius, this.view.spherical.limits.radius.min),
+                this.view.spherical.limits.radius.max
             )
-        }
 
-        this.view.drag.delta.x = 0
-        this.view.drag.delta.y = 0
-        this.view.zoom.delta = 0
+            // Drag
+            if (this.view.drag.alternative) {
+                const up = new THREE.Vector3(0, 1, 0)
+                const right = new THREE.Vector3(-1, 0, 0)
+                up.applyQuaternion(this.camera.instance.quaternion)
+                right.applyQuaternion(this.camera.instance.quaternion)
+                up.multiplyScalar(this.view.drag.delta.y * 0.0045)
+                right.multiplyScalar(this.view.drag.delta.x * 0.0045)
 
-        // Exponential damping applies only to manual orbit/zoom so GSAP preset tweens land accurately
-        if (!this.activeTween) {
+                this.view.target.value.add(up).add(right)
+                this.view.target.value.x = Math.min(Math.max(this.view.target.value.x, this.view.target.limits.x.min), this.view.target.limits.x.max)
+                this.view.target.value.y = Math.min(Math.max(this.view.target.value.y, this.view.target.limits.y.min), this.view.target.limits.y.max)
+                this.view.target.value.z = Math.min(Math.max(this.view.target.value.z, this.view.target.limits.z.min), this.view.target.limits.z.max)
+            } else {
+                this.view.spherical.value.theta -= (this.view.drag.delta.x * this.view.drag.sensitivity) / this.config.smallestSide
+                this.view.spherical.value.phi -= (this.view.drag.delta.y * this.view.drag.sensitivity) / this.config.smallestSide
+
+                this.view.spherical.value.phi = Math.min(
+                    Math.max(this.view.spherical.value.phi, this.view.spherical.limits.phi.min),
+                    this.view.spherical.limits.phi.max
+                )
+            }
+
+            this.view.drag.delta.x = 0
+            this.view.drag.delta.y = 0
+            this.view.zoom.delta = 0
+
             const sphLerp = Math.min(this.view.spherical.smoothing * this.time.delta, 0.35)
             this.view.spherical.smoothed.radius += (this.view.spherical.value.radius - this.view.spherical.smoothed.radius) * sphLerp
             this.view.spherical.smoothed.phi += (this.view.spherical.value.phi - this.view.spherical.smoothed.phi) * sphLerp

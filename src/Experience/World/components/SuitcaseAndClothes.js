@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { ROOM } from '../../RoomConstants.js'
+import { mergeStaticMeshes } from '../../Utils/BuildHelpers.js'
 
 function createTailoredShirtGeo(len, width, thickness, seed) {
     const r = thickness * 0.52
@@ -21,7 +22,7 @@ function createTailoredShirtGeo(len, width, thickness, seed) {
         bevelEnabled: true,
         bevelThickness: 0.01,
         bevelSize: 0.01,
-        bevelSegments: 3,
+        bevelSegments: 2,
         curveSegments: 10
     })
     geo.center()
@@ -50,14 +51,17 @@ export default class SuitcaseAndClothes {
         this.shell.floorItemsGroup.add(this.group)
 
         this.build()
+        mergeStaticMeshes(this.group)
     }
 
     build() {
         const navyMat = new THREE.MeshStandardMaterial({ color: '#3756a6', roughness: 0.40, metalness: 0.12 })
+        const navyRibMat = new THREE.MeshStandardMaterial({ color: '#4264ba', roughness: 0.36, metalness: 0.14 })
         const trimMat = new THREE.MeshStandardMaterial({ color: '#272f40', roughness: 0.46 })
         const chromeMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.72, roughness: 0.24 })
+        const redLockMat = new THREE.MeshStandardMaterial({ color: '#c43e38', roughness: 0.42 })
 
-        // Stronger floor contact shadow + 4 circular caster contact shadows
+        // Floor contact shadow + 4 circular caster contact shadows
         const floorShadow = new THREE.Mesh(
             new THREE.PlaneGeometry(0.50, 0.60),
             new THREE.MeshBasicMaterial({
@@ -91,7 +95,7 @@ export default class SuitcaseAndClothes {
             }
         }
 
-        // 4 Dual-wheel 360deg spinner casters + swivel forks + silver hub caps
+        // 4 Dual-wheel 360deg spinner casters + swivel housing + hub caps
         const forkGeo = new THREE.CylinderGeometry(0.015, 0.020, 0.036, 10)
         const wheelGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.011, 14)
         const hubGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.013, 10)
@@ -112,8 +116,8 @@ export default class SuitcaseAndClothes {
             }
         }
 
-        // Ribbed polycarbonate hard-shell body + zipper gusset seam + corner guards
-        const body = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.58, 0.42, 5, 0.036), navyMat)
+        // Ribbed polycarbonate hard-shell body + zipper gusset + chevron ribs
+        const body = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.58, 0.42, 4, 0.034), navyMat)
         body.position.set(0, 0.355, 0)
         body.castShadow = true
         body.receiveShadow = true
@@ -121,22 +125,33 @@ export default class SuitcaseAndClothes {
 
         const zipGusset = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.584, 0.424), trimMat)
         zipGusset.position.set(0, 0.355, 0)
-        this.group.add(zipGusset)
+        const zipBead = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.586, 0.426), chromeMat)
+        zipBead.position.set(0, 0.355, 0)
+        this.group.add(zipGusset, zipBead)
 
-        for (const ry of [0.20, 0.35, 0.49]) {
-            const rib = new THREE.Mesh(new RoundedBoxGeometry(0.318, 0.015, 0.428, 2, 0.005), navyMat)
+        for (const ry of [0.18, 0.29, 0.40, 0.51]) {
+            const rib = new THREE.Mesh(new RoundedBoxGeometry(0.320, 0.013, 0.430, 2, 0.005), navyRibMat)
             rib.position.set(0, ry, 0)
             this.group.add(rib)
         }
 
-        // TSA lock plate + twin zipper sliders + side grab handle
-        const lockPlate = new THREE.Mesh(new RoundedBoxGeometry(0.014, 0.032, 0.068, 2, 0.004), trimMat)
-        lockPlate.position.set(0.156, 0.44, 0)
+        // 3-Dial TSA Lock Plate (lock body, chrome combo dials, red TSA emblem) + twin zipper sliders
+        const lockPlate = new THREE.Mesh(new RoundedBoxGeometry(0.014, 0.046, 0.072, 2, 0.004), trimMat)
+        lockPlate.position.set(0.156, 0.445, 0)
         const brandBadge = new THREE.Mesh(new RoundedBoxGeometry(0.008, 0.022, 0.072, 2, 0.003), chromeMat)
         brandBadge.position.set(0.156, 0.56, 0)
-        this.group.add(lockPlate, brandBadge)
+        const tsaCrest = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.010, 0.012), redLockMat)
+        tsaCrest.position.set(0.163, 0.456, -0.022)
+        this.group.add(lockPlate, brandBadge, tsaCrest)
 
-        // Molded bumper corner guards around base & lid corners
+        for (const dz of [-0.008, 0.006, 0.020]) {
+            const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.008, 8), chromeMat)
+            dial.rotation.z = Math.PI * 0.5
+            dial.position.set(0.162, 0.440, dz)
+            this.group.add(dial)
+        }
+
+        // 8 Molded corner bumper guards
         const guardGeo = new RoundedBoxGeometry(0.052, 0.044, 0.052, 2, 0.012)
         for (const gx of [-0.135, 0.135]) {
             for (const gz of [-0.19, 0.19]) {
@@ -158,7 +173,7 @@ export default class SuitcaseAndClothes {
         sideHandle.position.set(0.03, 0.355, 0.214)
         this.group.add(sideHandle)
 
-        // Two-stage telescoping chrome handle + rubber grip + top carry handle
+        // Two-stage telescoping handle tubes + push-button release + rubber carry handle
         for (const tz of [-0.062, 0.062]) {
             const tubeOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.14, 10), chromeMat)
             tubeOuter.position.set(-0.075, 0.68, tz)
@@ -166,13 +181,13 @@ export default class SuitcaseAndClothes {
         }
         const grip = new THREE.Mesh(new RoundedBoxGeometry(0.032, 0.028, 0.155, 2, 0.008), trimMat)
         grip.position.set(-0.075, 0.75, 0)
-        this.group.add(grip)
-
+        const gripTrigger = new THREE.Mesh(new RoundedBoxGeometry(0.020, 0.008, 0.046, 1, 0.002), redLockMat)
+        gripTrigger.position.set(-0.075, 0.762, 0)
         const topHandle = new THREE.Mesh(new RoundedBoxGeometry(0.038, 0.024, 0.125, 2, 0.008), trimMat)
         topHandle.position.set(0.032, 0.656, 0)
-        this.group.add(topHandle)
+        this.group.add(grip, gripTrigger, topHandle)
 
-        // 4 tailored folded shirts (placket strip, pearl buttons, folded cuff, shirt collar points!)
+        // 4 tailored folded shirts (placket strip, pearl buttons, folded cuff edges, shirt collar + draped top scarf)
         const garments = [
             { color: '#2b323b', btnCol: '#697280', len: 0.27, w: 0.33, t: 0.025, y: 0.674, rot: 0.08, seed: 1.1 },
             { color: '#ebe5dc', btnCol: '#c6bfb2', len: 0.25, w: 0.30, t: 0.023, y: 0.722, rot: -0.06, seed: 2.8 },
@@ -191,9 +206,18 @@ export default class SuitcaseAndClothes {
             cloth.receiveShadow = true
             sGroup.add(cloth)
 
-            // Center folded placket & 3 tiny pearl shirt buttons
+            // Tucked rear sleeve cuffs & center front folded placket + 3 pearl buttons
+            for (const cz of [-item.w * 0.42, item.w * 0.42]) {
+                const sleeveFold = new THREE.Mesh(
+                    new RoundedBoxGeometry(item.len * 0.66, item.t * 0.65, 0.024, 1, 0.004),
+                    clothMat
+                )
+                sleeveFold.position.set(-0.01, -item.t * 0.18, cz)
+                sGroup.add(sleeveFold)
+            }
+
             const placket = new THREE.Mesh(
-                new RoundedBoxGeometry(item.len * 0.72, 0.007, 0.022, 2, 0.002),
+                new RoundedBoxGeometry(item.len * 0.72, 0.007, 0.022, 1, 0.002),
                 clothMat
             )
             placket.position.y = item.t * 0.56

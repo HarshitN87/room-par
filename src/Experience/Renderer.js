@@ -10,6 +10,7 @@ export default class Renderer {
         this.targetElement = this.experience.targetElement
 
         this.shadowRefreshUntil = performance.now() + 250
+        this.maxPixelRatio = 1.25
 
         this.setInstance()
     }
@@ -29,7 +30,7 @@ export default class Renderer {
 
         this.instance.setClearColor('#0a0d1c', 1)
         this.instance.setSize(this.config.width, this.config.height)
-        this.instance.setPixelRatio(Math.min(this.config.pixelRatio, 1.5))
+        this.instance.setPixelRatio(Math.min(this.config.pixelRatio, this.maxPixelRatio))
 
         this.instance.outputColorSpace = THREE.SRGBColorSpace
         this.instance.toneMapping = THREE.ACESFilmicToneMapping
@@ -51,9 +52,14 @@ export default class Renderer {
         }
     }
 
+    setPixelQuality(mode) {
+        this.maxPixelRatio = mode === 'ultra' ? 1.5 : mode === 'eco' ? 1.0 : 1.25
+        this.resize()
+    }
+
     resize() {
         this.instance.setSize(this.config.width, this.config.height)
-        this.instance.setPixelRatio(Math.min(this.config.pixelRatio, 1.5))
+        this.instance.setPixelRatio(Math.min(this.config.pixelRatio, this.maxPixelRatio))
     }
 
     update() {
