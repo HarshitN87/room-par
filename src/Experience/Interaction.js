@@ -11,8 +11,10 @@ export default class Interaction {
         this.raycaster = new THREE.Raycaster()
         this.pointer = new THREE.Vector2(-99, -99)
         this.pointerPx = { x: 0, y: 0 }
+        this.pointerDirty = false
+        this.lastHoverCheck = 0
 
-        this.interactables = [] // { object, title, hint, onClick, isActive }
+        this.interactables = [] // hit targets registered for fast raycasting
         this.hoveredItem = null
 
         this.badgeEl = document.getElementById('hover-badge')
@@ -22,9 +24,12 @@ export default class Interaction {
         this.bindEvents()
     }
 
-    register(object, { title, hint, onClick }) {
-        object.userData.interactable = { title, hint, onClick }
-        this.interactables.push(object)
+    register(object, { title, hint, onClick, hitTarget = null }) {
+        const meta = { title, hint, onClick }
+        object.userData.interactable = meta
+        const target = hitTarget || object
+        target.userData.interactable = meta
+        this.interactables.push(target)
     }
 
     bindEvents() {
@@ -38,6 +43,7 @@ export default class Interaction {
 
         this.onPointerMove = (e) => {
             updatePointer(e)
+            this.pointerDirty = true
 
             if (this.badgeEl && this.hoveredItem) {
                 this.badgeEl.style.left = `${e.clientX}px`
@@ -98,6 +104,12 @@ export default class Interaction {
             return
         }
 
+        if (!this.pointerDirty) return
+        const now = performance.now()
+        if (now - this.lastHoverCheck < 40) return
+
+        this.lastHoverCheck = now
+        this.pointerDirty = false
         const hit = this.pick()
         this.setHovered(hit)
     }

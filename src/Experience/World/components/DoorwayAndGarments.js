@@ -1,0 +1,220 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import gsap from 'gsap'
+import { ROOM } from '../../RoomConstants.js'
+
+function createDrapedGarmentGeo(w, h, d, seed = 0) {
+    const geo = new THREE.BoxGeometry(w, h, d, 14, 16, 4)
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i)
+        const y = pos.getY(i)
+        const z = pos.getZ(i)
+        const vNorm = (h * 0.5 - y) / h
+        const pleat = Math.sin(x * 28 + seed) * 0.015 * vNorm
+        const shoulderCurve = vNorm < 0.16 ? (1 - vNorm / 0.16) * 0.30 : 0
+        pos.setZ(i, z + pleat)
+        pos.setX(i, x * (1 - shoulderCurve))
+    }
+    geo.computeVertexNormals()
+    return geo
+}
+
+export default class DoorwayAndGarments {
+    constructor(shell, textures, interaction, onAnimate) {
+        this.shell = shell
+        this.textures = textures
+        this.interaction = interaction
+        this.onAnimate = onAnimate
+        this.doorOpen = true
+
+        this.build()
+    }
+
+    build() {
+        const doorCenterX = 1.06
+        const doorW = 0.88
+        const doorH = 2.08
+        const zWall = ROOM.D * 0.5
+
+        const frameMat = new THREE.MeshStandardMaterial({
+            map: this.textures.items.darkWoodColor,
+            roughness: 0.44
+        })
+        const doorMat = new THREE.MeshStandardMaterial({
+            map: this.textures.items.honeyWoodColor,
+            bumpMap: this.textures.items.honeyWoodBump,
+            bumpScale: 0.003,
+            roughness: 0.44
+        })
+        const chromeMat = new THREE.MeshStandardMaterial({ color: '#d8dde3', metalness: 0.80, roughness: 0.24 })
+        const finialMat = new THREE.MeshStandardMaterial({ color: '#262930', metalness: 0.55, roughness: 0.35 })
+
+        // Beveled door frame jambs + outer stepped architrave molding
+        const jambL = new THREE.Mesh(new RoundedBoxGeometry(0.056, doorH, ROOM.WALL_T + 0.026, 2, 0.005), frameMat)
+        jambL.position.set(doorCenterX - doorW * 0.5, doorH * 0.5, zWall + ROOM.WALL_T * 0.5)
+        const jambR = new THREE.Mesh(new RoundedBoxGeometry(0.056, doorH, ROOM.WALL_T + 0.026, 2, 0.005), frameMat)
+        jambR.position.set(doorCenterX + doorW * 0.5, doorH * 0.5, zWall + ROOM.WALL_T * 0.5)
+        const jambTop = new THREE.Mesh(new RoundedBoxGeometry(doorW + 0.08, 0.056, ROOM.WALL_T + 0.026, 2, 0.005), frameMat)
+        jambTop.position.set(doorCenterX, doorH, zWall + ROOM.WALL_T * 0.5)
+        this.shell.southGroup.add(jambL, jambR, jambTop)
+
+        // Doorway chrome rod + finials + gathered mint curtain
+        const doorRodY = doorH + 0.16
+        const doorRodZ = zWall - 0.068
+        const doorRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.18, 14), chromeMat)
+        doorRod.rotation.z = Math.PI * 0.5
+        doorRod.position.set(doorCenterX - 0.04, doorRodY, doorRodZ)
+        this.shell.southGroup.add(doorRod)
+
+        for (const fx of [doorCenterX - 0.63, doorCenterX + 0.55]) {
+            const finial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), finialMat)
+            finial.position.set(fx, doorRodY, doorRodZ)
+            this.shell.southGroup.add(finial)
+        }
+
+        const curtGeo = new THREE.PlaneGeometry(0.22, 2.00, 22, 12)
+        const cPos = curtGeo.attributes.position
+        for (let i = 0; i < cPos.count; i++) {
+            const x = cPos.getX(i)
+            const y = cPos.getY(i)
+            const vNorm = (1.0 - y) / 2.00
+            cPos.setZ(i, Math.sin(x * 42) * (0.020 + vNorm * 0.015))
+        }
+        curtGeo.computeVertexNormals()
+
+        const doorwayCurtain = new THREE.Mesh(
+            curtGeo,
+            new THREE.MeshStandardMaterial({
+                map: this.textures.items.curtainMint,
+                roughness: 0.86,
+                side: THREE.DoubleSide
+            })
+        )
+        doorwayCurtain.position.set(doorCenterX - 0.31, doorRodY + 0.02 - 1.00, doorRodZ)
+        this.shell.southGroup.add(doorwayCurtain)
+
+        const ringGeo = new THREE.TorusGeometry(0.015, 0.0038, 8, 12)
+        for (let g = -1; g <= 1; g++) {
+            const ring = new THREE.Mesh(ringGeo, chromeMat)
+            ring.rotation.y = Math.PI * 0.5
+            ring.position.set(doorCenterX - 0.31 + g * 0.06, doorRodY, doorRodZ)
+            this.shell.southGroup.add(ring)
+        }
+
+        // Hinged Honey Wood Bedroom Door + Mortise Lever Handle + Over-door hook rack + Detailed Garments
+        this.roomDoorPivot = new THREE.Group()
+        this.roomDoorPivot.position.set(doorCenterX + doorW * 0.5 - 0.03, 0, zWall + 0.02)
+        this.roomDoorPivot.rotation.y = Math.PI * 0.33
+        this.shell.southGroup.add(this.roomDoorPivot)
+
+        const doorLeaf = new THREE.Mesh(
+            new RoundedBoxGeometry(doorW - 0.04, doorH - 0.03, 0.042, 2, 0.004),
+            doorMat
+        )
+        doorLeaf.position.set(-(doorW - 0.04) * 0.5, (doorH - 0.03) * 0.5, 0)
+        doorLeaf.castShadow = true
+        doorLeaf.receiveShadow = true
+        this.roomDoorPivot.add(doorLeaf)
+
+        const doorRosette = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.056, 14), chromeMat)
+        doorRosette.rotation.x = Math.PI * 0.5
+        doorRosette.position.set(-(doorW - 0.13), 1.02, 0)
+        const doorHandle = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.018, 0.11, 2, 0.005), chromeMat)
+        doorHandle.position.set(-(doorW - 0.16), 1.02, 0)
+        this.roomDoorPivot.add(doorRosette, doorHandle)
+
+        for (const hy of [0.35, 1.04, 1.72]) {
+            const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.065, 8), chromeMat)
+            hinge.position.set(-0.004, hy, -0.02)
+            this.roomDoorPivot.add(hinge)
+        }
+
+        // Over-door hook rail with vertical chrome drop-straps placing garments naturally mid-door height!
+        const railDrop = 0.26
+        const rackY = doorH - 0.04 - railDrop
+        for (const strapX of [-0.26, -0.62]) {
+            const topClip = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.016, 0.056, 2, 0.003), chromeMat)
+            topClip.position.set(strapX, doorH - 0.028, -0.022)
+            const dropBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, railDrop, 0.008), chromeMat)
+            dropBar.position.set(strapX, doorH - 0.03 - railDrop * 0.5, -0.046)
+            this.roomDoorPivot.add(topClip, dropBar)
+        }
+
+        const hookRail = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.024, 0.028, 2, 0.004), chromeMat)
+        hookRail.position.set(-(doorW * 0.50), rackY, -0.044)
+        this.roomDoorPivot.add(hookRail)
+
+        const garments = [
+            { x: -0.22, color: '#9bc6ca', accent: '#7da8ac', w: 0.17, h: 0.56, seed: 0.4 },
+            { x: -0.43, color: '#f2ede4', accent: '#cbc3b6', w: 0.19, h: 0.60, seed: 1.9 },
+            { x: -0.63, color: '#7d2f3d', accent: '#5e202c', w: 0.16, h: 0.52, seed: 3.4 }
+        ]
+        for (const g of garments) {
+            const clothMat = new THREE.MeshStandardMaterial({ color: g.color, roughness: 0.87 })
+            const accentMat = new THREE.MeshStandardMaterial({ color: g.accent, roughness: 0.84 })
+            const hookKnob = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), chromeMat)
+            hookKnob.position.set(g.x, rackY - 0.012, -0.056)
+            this.roomDoorPivot.add(hookKnob)
+
+            const hanger = new THREE.Mesh(
+                new THREE.TorusGeometry(g.w * 0.38, 0.0045, 6, 12, Math.PI),
+                new THREE.MeshStandardMaterial({ color: '#5c4128', roughness: 0.55 })
+            )
+            hanger.position.set(g.x, rackY - 0.072, -0.056)
+            this.roomDoorPivot.add(hanger)
+
+            const cloth = new THREE.Mesh(createDrapedGarmentGeo(g.w, g.h, 0.048, g.seed), clothMat)
+            cloth.position.set(g.x, rackY - 0.068 - g.h * 0.5, -0.058)
+            cloth.rotation.x = 0.04
+            cloth.castShadow = true
+            this.roomDoorPivot.add(cloth)
+
+            // Draped front button placket / vertical seam line so every shirt reads cleanly
+            const placket = new THREE.Mesh(
+                new RoundedBoxGeometry(0.016, g.h * 0.72, 0.010, 1, 0.003),
+                accentMat
+            )
+            placket.position.set(g.x, rackY - 0.12 - g.h * 0.42, -0.082)
+            this.roomDoorPivot.add(placket)
+
+            const collar = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0075, 8, 14), clothMat)
+            collar.rotation.x = Math.PI * 0.5
+            collar.position.set(g.x, rackY - 0.072, -0.058)
+            this.roomDoorPivot.add(collar)
+
+            for (const side of [-1, 1]) {
+                const sleeve = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.020, 0.015, g.h * 0.46, 10),
+                    clothMat
+                )
+                sleeve.position.set(g.x + side * (g.w * 0.45), rackY - 0.21, -0.058)
+                sleeve.rotation.z = side * 0.22
+                sleeve.rotation.x = 0.05
+                this.roomDoorPivot.add(sleeve)
+            }
+        }
+
+        const hitBox = new THREE.Mesh(
+            new THREE.BoxGeometry(doorW, doorH, 0.20),
+            new THREE.MeshBasicMaterial({ visible: false })
+        )
+        hitBox.position.set(-(doorW - 0.04) * 0.5, doorH * 0.5, 0)
+        this.roomDoorPivot.add(hitBox)
+
+        this.interaction.register(this.roomDoorPivot, {
+            title: 'Bedroom Door',
+            hint: () => (this.doorOpen ? 'Click to pull door partially closed' : 'Click to swing door open'),
+            hitTarget: hitBox,
+            onClick: () => {
+                this.doorOpen = !this.doorOpen
+                if (this.onAnimate) this.onAnimate(900)
+                gsap.to(this.roomDoorPivot.rotation, {
+                    y: this.doorOpen ? Math.PI * 0.33 : Math.PI * 0.08,
+                    duration: 0.85,
+                    ease: 'power2.inOut'
+                })
+            }
+        })
+    }
+}

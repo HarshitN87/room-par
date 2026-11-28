@@ -53,15 +53,15 @@ export default class RoomShell {
             })
 
         this.cutEdgeMat = new THREE.MeshStandardMaterial({
-            color: '#343a4d',
-            roughness: 0.62,
+            color: '#3c4358',
+            roughness: 0.60,
             metalness: 0.10
         })
 
         this.plinthMat = new THREE.MeshStandardMaterial({
-            color: '#252a3a',
-            roughness: 0.58,
-            metalness: 0.14
+            color: '#2c3244',
+            roughness: 0.56,
+            metalness: 0.12
         })
 
         this.darkWoodMat = new THREE.MeshStandardMaterial({
@@ -213,16 +213,22 @@ export default class RoomShell {
             winGroup.add(bar)
         }
 
-        // Traditional wrought-iron security grille bars
+        // Traditional wrought-iron security grille bars with forged horizontal-vertical collar joints
+        const collarGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.018, 8)
         for (let r = -2; r <= 2; r++) {
             const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, height - frameT * 2, 8), this.grilleMat)
-            vBar.position.set(r * 0.22, 0, -0.016)
+            vBar.position.set(r * 0.21, 0, -0.016)
             winGroup.add(vBar)
+            for (let h = -1; h <= 1; h++) {
+                const collar = new THREE.Mesh(collarGeo, this.grilleMat)
+                collar.position.set(r * 0.21, h * 0.30, -0.016)
+                winGroup.add(collar)
+            }
         }
         for (let h = -1; h <= 1; h++) {
             const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, width - frameT * 2, 8), this.grilleMat)
             hBar.rotation.z = Math.PI * 0.5
-            hBar.position.set(0, h * 0.32, -0.016)
+            hBar.position.set(0, h * 0.30, -0.016)
             winGroup.add(hBar)
         }
 
@@ -246,7 +252,7 @@ export default class RoomShell {
     buildWalls() {
         const { W, D, H, WALL_T } = ROOM
 
-        const northHole = { x: -0.46, y: 1.66, w: 1.38, h: 1.18 }
+        const northHole = { x: -0.46, y: 1.62, w: 1.32, h: 1.12 }
         const northWall = this.createExtrudedWall(W + WALL_T * 2, H, WALL_T, this.textures.items.aoNorth, [northHole])
         northWall.position.set(0, 0, -D * 0.5 - WALL_T)
         this.northGroup.add(northWall)
@@ -258,21 +264,23 @@ export default class RoomShell {
             rotationY: 0
         })
 
-        const skirtN = new THREE.Mesh(new THREE.BoxGeometry(W, 0.082, 0.016), this.skirtingMat)
+        const skirtN = new THREE.Mesh(new RoundedBoxGeometry(W, 0.082, 0.018, 2, 0.004), this.skirtingMat)
         skirtN.position.set(0, 0.041, -D * 0.5 + 0.008)
         skirtN.receiveShadow = true
         this.northGroup.add(skirtN)
 
-        const doorHole = { x: 1.15, y: 1.06, w: 0.92, h: 2.12 }
+        const doorHole = { x: 1.06, y: 1.04, w: 0.88, h: 2.08 }
         const southWall = this.createExtrudedWall(W + WALL_T * 2, H, WALL_T, this.textures.items.aoSouth, [doorHole])
         southWall.position.set(0, 0, D * 0.5)
         this.southGroup.add(southWall)
 
-        const skirtS = new THREE.Mesh(new THREE.BoxGeometry(W - 1.15, 0.082, 0.016), this.skirtingMat)
-        skirtS.position.set(-0.575, 0.041, D * 0.5 - 0.008)
-        this.southGroup.add(skirtS)
+        const skirtSL = new THREE.Mesh(new RoundedBoxGeometry(2.37, 0.082, 0.018, 2, 0.004), this.skirtingMat)
+        skirtSL.position.set(-0.565, 0.041, D * 0.5 - 0.008)
+        const skirtSR = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.082, 0.018, 2, 0.004), this.skirtingMat)
+        skirtSR.position.set(1.625, 0.041, D * 0.5 - 0.008)
+        this.southGroup.add(skirtSL, skirtSR)
 
-        const westHole = { x: -0.34, y: 1.66, w: 1.38, h: 1.18 }
+        const westHole = { x: -0.20, y: 1.62, w: 1.32, h: 1.12 }
         const westWall = this.createExtrudedWall(D, H, WALL_T, this.textures.items.aoWest, [westHole])
         westWall.rotation.y = Math.PI * 0.5
         westWall.position.set(-W * 0.5 - WALL_T, 0, 0)
@@ -281,11 +289,11 @@ export default class RoomShell {
         this.buildWindowAssembly(this.westGroup, {
             width: westHole.w,
             height: westHole.h,
-            position: new THREE.Vector3(-W * 0.5 - WALL_T * 0.5, westHole.y, 0.34),
+            position: new THREE.Vector3(-W * 0.5 - WALL_T * 0.5, westHole.y, 0.20),
             rotationY: Math.PI * 0.5
         })
 
-        const skirtW = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.082, D), this.skirtingMat)
+        const skirtW = new THREE.Mesh(new RoundedBoxGeometry(0.018, 0.082, D, 2, 0.004), this.skirtingMat)
         skirtW.position.set(-W * 0.5 + 0.008, 0.041, 0)
         skirtW.receiveShadow = true
         this.westGroup.add(skirtW)
@@ -295,22 +303,21 @@ export default class RoomShell {
         eastWall.position.set(W * 0.5, 0, 0)
         this.eastGroup.add(eastWall)
 
-        const skirtE = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.082, D), this.skirtingMat)
+        const skirtE = new THREE.Mesh(new RoundedBoxGeometry(0.018, 0.082, D, 2, 0.004), this.skirtingMat)
         skirtE.position.set(W * 0.5 - 0.008, 0.041, 0)
         skirtE.receiveShadow = true
         this.eastGroup.add(skirtE)
     }
 
     buildCorridor() {
-        // Neat integrated doorway alcove (height capped at doorway lintel + clean silhouette so no bulky box protrudes outside!)
         const { D, WALL_T } = ROOM
         const corrGroup = new THREE.Group()
-        corrGroup.position.set(1.15, 0, D * 0.5 + WALL_T)
+        corrGroup.position.set(1.06, 0, D * 0.5 + WALL_T)
         this.southGroup.add(corrGroup)
 
-        const corrW = 1.08
-        const corrH = 2.26
-        const corrLen = 0.62
+        const corrW = 1.04
+        const corrH = 2.22
+        const corrLen = 0.60
 
         const corrFloor = new THREE.Mesh(
             new THREE.BoxGeometry(corrW + 0.14, 0.04, corrLen),
@@ -320,9 +327,8 @@ export default class RoomShell {
         corrFloor.receiveShadow = true
         corrGroup.add(corrFloor)
 
-        // Grounded dark stone threshold saddle filling the wall cutout floor gap cleanly
         const threshold = new THREE.Mesh(
-            new RoundedBoxGeometry(0.94, 0.044, WALL_T + 0.024, 2, 0.005),
+            new RoundedBoxGeometry(0.90, 0.044, WALL_T + 0.024, 2, 0.005),
             new THREE.MeshStandardMaterial({ color: '#7d766b', roughness: 0.72 })
         )
         threshold.position.set(0, -0.019, -WALL_T * 0.5)
@@ -379,11 +385,26 @@ export default class RoomShell {
 
         const archWall = new THREE.Mesh(
             new THREE.ExtrudeGeometry(archShape, { depth: 0.08, bevelEnabled: false }),
-            [this.makeWallMat(null), this.cutEdgeMat]
+            [
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.items.corridorTile,
+                    color: '#e8e4dc',
+                    roughness: 0.62
+                }),
+                this.cutEdgeMat
+            ]
         )
         archWall.position.set(0, 0, corrLen - 0.08)
         corrGroup.add(archWall)
 
+        // Bright patterned ceramic tiled corridor wall seen through the arched opening (frame_033)
+        const backAlcoveMat = new THREE.MeshStandardMaterial({
+            map: this.textures.items.corridorTile,
+            color: '#ebe6dc',
+            emissive: '#38342d',
+            emissiveIntensity: 0.22,
+            roughness: 0.65
+        })
         const backAlcove = new THREE.Mesh(
             new THREE.BoxGeometry(corrW + 0.16, corrH, 0.06),
             [
@@ -392,20 +413,15 @@ export default class RoomShell {
                 this.cutEdgeMat,
                 this.cutEdgeMat,
                 this.cutEdgeMat,
-                new THREE.MeshStandardMaterial({
-                    color: '#7da846',
-                    emissive: '#3e591c',
-                    emissiveIntensity: 0.35,
-                    roughness: 0.72
-                })
+                backAlcoveMat
             ]
         )
         backAlcove.position.set(0, corrH * 0.5, corrLen + 0.03)
         corrGroup.add(backAlcove)
 
-        // Subtle warm hallway spill (gentle intensity so it never blows out floor tiles)
-        this.hallwayLight = new THREE.PointLight('#ffda9e', 0.38, 2.8, 1.8)
-        this.hallwayLight.position.set(0, 1.85, corrLen * 0.45)
+        // Warm hallway illumination showcasing the corridor archway & ceramic pattern
+        this.hallwayLight = new THREE.PointLight('#ffe0ad', 0.85, 3.2, 1.5)
+        this.hallwayLight.position.set(0, 1.85, corrLen * 0.48)
         corrGroup.add(this.hallwayLight)
     }
 

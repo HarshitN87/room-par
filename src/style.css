@@ -24,6 +24,16 @@ body {
     cursor: grab;
 }
 
+/* Zero-GPU studio vignette & subtle edge depth framing */
+.experience::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 48%, transparent 58%, rgba(5, 7, 18, 0.44) 100%);
+    z-index: 2;
+}
+
 .experience:active {
     cursor: grabbing;
 }
@@ -245,6 +255,20 @@ body {
     right: 12px !important;
     z-index: 25 !important;
     transition: opacity 0.22s ease, transform 0.22s ease;
+    --tp-base-background-color: rgba(14, 17, 30, 0.90);
+    --tp-base-shadow-color: rgba(0, 0, 0, 0.45);
+    --tp-button-background-color: rgba(255, 255, 255, 0.10);
+    --tp-button-background-color-hover: rgba(255, 255, 255, 0.16);
+    --tp-button-foreground-color: #f0f3fa;
+    --tp-container-background-color: rgba(255, 255, 255, 0.06);
+    --tp-container-foreground-color: #e4e8f4;
+    --tp-groove-foreground-color: rgba(255, 255, 255, 0.10);
+    --tp-input-background-color: rgba(255, 255, 255, 0.08);
+    --tp-input-background-color-hover: rgba(255, 255, 255, 0.14);
+    --tp-input-foreground-color: #f3f5fc;
+    --tp-label-foreground-color: rgba(226, 232, 246, 0.86);
+    --tp-monitor-background-color: rgba(10, 12, 22, 0.72);
+    --tp-monitor-foreground-color: #9ed8db;
 }
 
 .tp-dfwv.is-collapsed-pane {

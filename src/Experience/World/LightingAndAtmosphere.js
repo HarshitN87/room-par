@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { ROOM } from '../RoomConstants.js'
 import backdropVertex from '../shaders/backdrop/vertex.glsl?raw'
 import backdropFragment from '../shaders/backdrop/fragment.glsl?raw'
 
@@ -15,16 +14,16 @@ export default class LightingAndAtmosphere {
     }
 
     setupBackdrop() {
-        const domeGeo = new THREE.SphereGeometry(48, 32, 24)
+        const domeGeo = new THREE.SphereGeometry(48, 24, 16)
         this.backdropMat = new THREE.ShaderMaterial({
             side: THREE.BackSide,
             depthWrite: false,
             vertexShader: backdropVertex,
             fragmentShader: backdropFragment,
             uniforms: {
-                uTopColor: { value: new THREE.Color('#2a2d4f') },
-                uBottomColor: { value: new THREE.Color('#141628') },
-                uGlowColor: { value: new THREE.Color('#4a4e8c') },
+                uTopColor: { value: new THREE.Color('#272b4d') },
+                uBottomColor: { value: new THREE.Color('#111324') },
+                uGlowColor: { value: new THREE.Color('#474c8c') },
                 uGlowStrength: { value: 0.45 }
             }
         })
@@ -33,128 +32,116 @@ export default class LightingAndAtmosphere {
     }
 
     setupLights() {
-        // Warm-neutral balanced GI hemisphere (warm amber ground bounce so floor tiles stay golden-cream everywhere!)
-        this.hemiLight = new THREE.HemisphereLight('#dcd8f2', '#9e7457', 0.96)
+        // Warm-neutral balanced GI hemisphere (eliminates expensive LTC RectAreaLight shaders!)
+        this.hemiLight = new THREE.HemisphereLight('#dcd8f4', '#a37858', 1.08)
         this.scene.add(this.hemiLight)
 
-        // Primary directional key light casting soft sculpted diorama shadows
-        this.keyLight = new THREE.DirectionalLight('#ffe4c4', 0.92)
-        this.keyLight.position.set(-3.4, 8.2, -2.9)
+        // Steeper high key light so shadows hug furniture tightly without projecting tall spires across opposite East wall!
+        this.keyLight = new THREE.DirectionalLight('#ffe4c4', 0.96)
+        this.keyLight.position.set(-2.1, 10.6, -1.7)
         this.keyLight.castShadow = true
-        this.keyLight.shadow.mapSize.set(2048, 2048)
+        this.keyLight.shadow.mapSize.set(1024, 1024)
         this.keyLight.shadow.camera.near = 1
-        this.keyLight.shadow.camera.far = 20
-        const d = 4.5
+        this.keyLight.shadow.camera.far = 18
+        const d = 4.2
         this.keyLight.shadow.camera.left = -d
         this.keyLight.shadow.camera.right = d
         this.keyLight.shadow.camera.top = d
         this.keyLight.shadow.camera.bottom = -d
-        this.keyLight.shadow.bias = -0.0005
-        this.keyLight.shadow.normalBias = 0.03
-        this.keyLight.shadow.radius = 4.2
+        this.keyLight.shadow.bias = -0.0006
+        this.keyLight.shadow.normalBias = 0.025
+        this.keyLight.shadow.radius = 2.8
         this.scene.add(this.keyLight)
 
-        // Gentle warm-neutral rim light from SE (separates cutaway edges & plinth without tinting floor blue!)
-        this.rimLight = new THREE.DirectionalLight('#ebe4dc', 0.46)
-        this.rimLight.position.set(5.4, 4.8, 5.2)
+        // Gentle warm-neutral rim fill light from SE to sculpt bevels without washing floor tiles
+        this.rimLight = new THREE.DirectionalLight('#ebe3d8', 0.38)
+        this.rimLight.position.set(5.4, 5.2, 5.2)
         this.scene.add(this.rimLight)
 
-        // Subtle balanced window portal light
-        this.winLightNorth = new THREE.RectAreaLight('#c8cce8', 0.28, 1.3, 1.15)
-        this.winLightNorth.position.set(-0.46, 1.66, -ROOM.D * 0.5 + 0.04)
-        this.winLightNorth.lookAt(-0.46, 1.3, 0.8)
-        this.scene.add(this.winLightNorth)
-
-        this.winLightWest = new THREE.RectAreaLight('#c8cce8', 0.28, 1.3, 1.15)
-        this.winLightWest.position.set(-ROOM.W * 0.5 + 0.04, 1.66, 0.34)
-        this.winLightWest.lookAt(0.8, 1.3, 0.34)
-        this.scene.add(this.winLightWest)
-
-        // Warm peach-amber indoor multi-bounce GI fill
-        this.warmBounce = new THREE.PointLight('#ffbd85', 0.9, 10.0, 1.15)
-        this.warmBounce.position.set(0.25, 2.30, 0.35)
+        // Non-shadow indoor multi-bounce warm peach fill
+        this.warmBounce = new THREE.PointLight('#ffbe85', 1.15, 9.5, 1.15)
+        this.warmBounce.position.set(0.15, 2.25, 0.25)
         this.scene.add(this.warmBounce)
+
+        // Cool subtle window bounce fill along NW windows without RectAreaLight shader cost
+        this.windowFill = new THREE.PointLight('#cdd6f4', 0.32, 6.0, 1.35)
+        this.windowFill.position.set(-0.6, 1.75, -0.6)
+        this.scene.add(this.windowFill)
     }
 
     setMood(mood) {
         this.mood = mood
 
         if (mood === 'day') {
-            this.hemiLight.color.set('#dceeff')
-            this.hemiLight.groundColor.set('#ab8568')
-            this.hemiLight.intensity = 1.08
+            this.hemiLight.color.set('#e8f2ff')
+            this.hemiLight.groundColor.set('#cbbba7')
+            this.hemiLight.intensity = 1.40
 
-            this.keyLight.color.set('#ffe4b8')
+            this.keyLight.color.set('#ffe6bf')
             this.keyLight.intensity = 1.48
-            this.keyLight.position.set(-4.5, 7.4, -3.2)
+            this.keyLight.position.set(-4.0, 8.2, -2.6)
 
-            this.rimLight.color.set('#d8e6ff')
-            this.rimLight.intensity = 0.55
+            this.rimLight.color.set('#dbe7ff')
+            this.rimLight.intensity = 0.52
 
-            this.winLightNorth.color.set('#d4ebff')
-            this.winLightNorth.intensity = 0.9
-            this.winLightWest.color.set('#ffe5bc')
-            this.winLightWest.intensity = 1.05
+            this.warmBounce.color.set('#ffe4c4')
+            this.warmBounce.intensity = 1.05
 
-            this.warmBounce.color.set('#ffe2be')
-            this.warmBounce.intensity = 0.85
+            this.windowFill.color.set('#dceeff')
+            this.windowFill.intensity = 0.78
 
-            this.backdropMat.uniforms.uTopColor.value.set('#303d66')
-            this.backdropMat.uniforms.uBottomColor.value.set('#161c33')
-            this.backdropMat.uniforms.uGlowColor.value.set('#6386c7')
-            this.backdropMat.uniforms.uGlowStrength.value = 0.50
+            this.backdropMat.uniforms.uTopColor.value.set('#2c3960')
+            this.backdropMat.uniforms.uBottomColor.value.set('#141a30')
+            this.backdropMat.uniforms.uGlowColor.value.set('#5e82c4')
+            this.backdropMat.uniforms.uGlowStrength.value = 0.48
         } else if (mood === 'cinema') {
-            this.hemiLight.color.set('#7a8ce3')
-            this.hemiLight.groundColor.set('#3f2c42')
-            this.hemiLight.intensity = 0.60
+            this.hemiLight.color.set('#7c8ee6')
+            this.hemiLight.groundColor.set('#442f46')
+            this.hemiLight.intensity = 0.68
 
             this.keyLight.color.set('#6884e0')
-            this.keyLight.intensity = 0.42
+            this.keyLight.intensity = 0.46
             this.keyLight.position.set(-3.4, 7.0, -3.0)
 
-            this.rimLight.color.set('#8494ed')
-            this.rimLight.intensity = 0.48
-
-            this.winLightNorth.color.set('#6884ed')
-            this.winLightNorth.intensity = 0.65
-            this.winLightWest.color.set('#6884ed')
-            this.winLightWest.intensity = 0.65
+            this.rimLight.color.set('#8697f0')
+            this.rimLight.intensity = 0.54
 
             this.warmBounce.color.set('#87649c')
-            this.warmBounce.intensity = 0.25
+            this.warmBounce.intensity = 0.28
 
-            this.backdropMat.uniforms.uTopColor.value.set('#1a1e3d')
-            this.backdropMat.uniforms.uBottomColor.value.set('#0b0d1c')
-            this.backdropMat.uniforms.uGlowColor.value.set('#3e468c')
-            this.backdropMat.uniforms.uGlowStrength.value = 0.46
+            this.windowFill.color.set('#5e7ae6')
+            this.windowFill.intensity = 0.48
+
+            this.backdropMat.uniforms.uTopColor.value.set('#181c3a')
+            this.backdropMat.uniforms.uBottomColor.value.set('#0a0c1a')
+            this.backdropMat.uniforms.uGlowColor.value.set('#3b4488')
+            this.backdropMat.uniforms.uGlowStrength.value = 0.44
         } else {
-            this.hemiLight.color.set('#dcd8f2')
-            this.hemiLight.groundColor.set('#9e7457')
-            this.hemiLight.intensity = 0.96
+            this.hemiLight.color.set('#e2def6')
+            this.hemiLight.groundColor.set('#b88e6d')
+            this.hemiLight.intensity = 1.18
 
-            this.keyLight.color.set('#ffe2ba')
-            this.keyLight.intensity = 0.78
-            this.keyLight.position.set(-3.4, 8.2, -2.9)
+            this.keyLight.color.set('#ffe4be')
+            this.keyLight.intensity = 0.86
+            this.keyLight.position.set(-2.1, 10.6, -1.7)
 
-            this.rimLight.color.set('#ebe4dc')
-            this.rimLight.intensity = 0.46
+            this.rimLight.color.set('#ebe3d8')
+            this.rimLight.intensity = 0.40
 
-            this.winLightNorth.color.set('#c8cce8')
-            this.winLightNorth.intensity = 0.28
-            this.winLightWest.color.set('#c8cce8')
-            this.winLightWest.intensity = 0.28
+            this.warmBounce.color.set('#ffc18a')
+            this.warmBounce.intensity = 1.16
 
-            this.warmBounce.color.set('#ffbd85')
-            this.warmBounce.intensity = 0.9
+            this.windowFill.color.set('#c4cae8')
+            this.windowFill.intensity = 0.28
 
-            this.backdropMat.uniforms.uTopColor.value.set('#2a2d4f')
-            this.backdropMat.uniforms.uBottomColor.value.set('#141628')
-            this.backdropMat.uniforms.uGlowColor.value.set('#4a4e8c')
-            this.backdropMat.uniforms.uGlowStrength.value = 0.46
+            this.backdropMat.uniforms.uTopColor.value.set('#272b4d')
+            this.backdropMat.uniforms.uBottomColor.value.set('#111324')
+            this.backdropMat.uniforms.uGlowColor.value.set('#474c8c')
+            this.backdropMat.uniforms.uGlowStrength.value = 0.45
         }
     }
 
     update() {
-        // Balanced GI lighting
+        // Static light rig; directional shadows update on demand via renderer.requestShadowUpdate()
     }
 }

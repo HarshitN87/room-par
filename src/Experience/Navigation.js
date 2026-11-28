@@ -5,38 +5,38 @@ import Experience from './Experience.js'
 
 export const CAMERA_PRESETS = {
     overview: {
-        radius: 18.0,
+        radius: 16.8,
         phi: 1.03,
         theta: 0.68,
-        target: new THREE.Vector3(0, 1.12, 0),
+        target: new THREE.Vector3(0, 1.08, 0),
         showCeiling: false
     },
     bed: {
-        radius: 13.6,
+        radius: 13.0,
         phi: 1.07,
         theta: 0.78,
-        target: new THREE.Vector3(-0.35, 0.90, -0.35),
+        target: new THREE.Vector3(-0.34, 0.88, -0.30),
         showCeiling: false
     },
     tv: {
-        radius: 15.2,
+        radius: 14.4,
         phi: 1.12,
         theta: -1.04,
-        target: new THREE.Vector3(0.68, 1.02, 0.28),
+        target: new THREE.Vector3(0.62, 1.00, 0.22),
         showCeiling: false
     },
     wardrobe: {
-        radius: 15.6,
-        phi: 1.20,
-        theta: -2.55,
-        target: new THREE.Vector3(0.35, 1.06, 0.56),
+        radius: 14.8,
+        phi: 1.24,
+        theta: -2.68,
+        target: new THREE.Vector3(0.32, 1.04, 0.48),
         showCeiling: false
     },
     ceiling: {
-        radius: 13.0,
-        phi: 1.64,
+        radius: 11.6,
+        phi: 1.70,
         theta: 0.55,
-        target: new THREE.Vector3(0, 2.08, 0),
+        target: new THREE.Vector3(0, 1.92, 0),
         showCeiling: true
     }
 }
@@ -62,7 +62,7 @@ export default class Navigation {
         this.view.spherical = {
             value: new THREE.Spherical(initial.radius, initial.phi, initial.theta),
             smoothed: new THREE.Spherical(initial.radius, initial.phi, initial.theta),
-            smoothing: 0.0055,
+            smoothing: 0.009,
             limits: {
                 radius: { min: 5.5, max: 24 },
                 phi: { min: 0.16, max: Math.PI * 0.68 }
@@ -72,7 +72,7 @@ export default class Navigation {
         this.view.target = {
             value: initial.target.clone(),
             smoothed: initial.target.clone(),
-            smoothing: 0.0055,
+            smoothing: 0.009,
             limits: {
                 x: { min: -2.5, max: 2.5 },
                 y: { min: 0.3, max: 3.1 },
@@ -198,19 +198,32 @@ export default class Navigation {
             this.activeTween.kill()
         }
 
-        // Normalize target theta for shortest rotational path
+        // Normalize target theta for shortest rotational path using Euclidean modulo
         let targetTheta = preset.theta
-        const currentTheta = this.view.spherical.value.theta
-        const diff = ((targetTheta - currentTheta + Math.PI) % (Math.PI * 2)) - Math.PI
-        targetTheta = currentTheta + (diff < -Math.PI ? diff + Math.PI * 2 : diff)
+        const currentTheta = this.view.spherical.smoothed.theta
+        const twoPi = Math.PI * 2
+        const diff = ((((targetTheta - currentTheta + Math.PI) % twoPi) + twoPi) % twoPi) - Math.PI
+        targetTheta = currentTheta + diff
 
         const proxy = {
-            radius: this.view.spherical.value.radius,
-            phi: this.view.spherical.value.phi,
+            radius: this.view.spherical.smoothed.radius,
+            phi: this.view.spherical.smoothed.phi,
             theta: currentTheta,
-            tx: this.view.target.value.x,
-            ty: this.view.target.value.y,
-            tz: this.view.target.value.z
+            tx: this.view.target.smoothed.x,
+            ty: this.view.target.smoothed.y,
+            tz: this.view.target.smoothed.z
+        }
+
+        const applyProxy = () => {
+            this.view.spherical.value.radius = proxy.radius
+            this.view.spherical.value.phi = proxy.phi
+            this.view.spherical.value.theta = proxy.theta
+            this.view.target.value.set(proxy.tx, proxy.ty, proxy.tz)
+
+            this.view.spherical.smoothed.radius = proxy.radius
+            this.view.spherical.smoothed.phi = proxy.phi
+            this.view.spherical.smoothed.theta = proxy.theta
+            this.view.target.smoothed.set(proxy.tx, proxy.ty, proxy.tz)
         }
 
         this.activeTween = gsap.to(proxy, {
@@ -220,15 +233,17 @@ export default class Navigation {
             tx: preset.target.x,
             ty: preset.target.y,
             tz: preset.target.z,
-            duration: 1.15,
-            ease: 'power3.inOut',
-            onUpdate: () => {
-                this.view.spherical.value.radius = proxy.radius
-                this.view.spherical.value.phi = proxy.phi
-                this.view.spherical.value.theta = proxy.theta
-                this.view.target.value.set(proxy.tx, proxy.ty, proxy.tz)
-            },
+            duration: 0.72,
+            ease: 'power2.inOut',
+            onUpdate: applyProxy,
             onComplete: () => {
+                proxy.radius = preset.radius
+                proxy.phi = preset.phi
+                proxy.theta = targetTheta
+                proxy.tx = preset.target.x
+                proxy.ty = preset.target.y
+                proxy.tz = preset.target.z
+                applyProxy()
                 this.activeTween = null
             }
         })
@@ -269,14 +284,16 @@ export default class Navigation {
         this.view.drag.delta.y = 0
         this.view.zoom.delta = 0
 
-        // Exponential damping
-        const sphLerp = Math.min(this.view.spherical.smoothing * this.time.delta, 0.35)
-        this.view.spherical.smoothed.radius += (this.view.spherical.value.radius - this.view.spherical.smoothed.radius) * sphLerp
-        this.view.spherical.smoothed.phi += (this.view.spherical.value.phi - this.view.spherical.smoothed.phi) * sphLerp
-        this.view.spherical.smoothed.theta += (this.view.spherical.value.theta - this.view.spherical.smoothed.theta) * sphLerp
+        // Exponential damping applies only to manual orbit/zoom so GSAP preset tweens land accurately
+        if (!this.activeTween) {
+            const sphLerp = Math.min(this.view.spherical.smoothing * this.time.delta, 0.35)
+            this.view.spherical.smoothed.radius += (this.view.spherical.value.radius - this.view.spherical.smoothed.radius) * sphLerp
+            this.view.spherical.smoothed.phi += (this.view.spherical.value.phi - this.view.spherical.smoothed.phi) * sphLerp
+            this.view.spherical.smoothed.theta += (this.view.spherical.value.theta - this.view.spherical.smoothed.theta) * sphLerp
 
-        const tgtLerp = Math.min(this.view.target.smoothing * this.time.delta, 0.35)
-        this.view.target.smoothed.lerp(this.view.target.value, tgtLerp)
+            const tgtLerp = Math.min(this.view.target.smoothing * this.time.delta, 0.35)
+            this.view.target.smoothed.lerp(this.view.target.value, tgtLerp)
+        }
 
         const viewPosition = new THREE.Vector3().setFromSpherical(this.view.spherical.smoothed)
         viewPosition.add(this.view.target.smoothed)

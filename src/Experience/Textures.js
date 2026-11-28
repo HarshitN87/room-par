@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { ROOM } from './RoomConstants.js'
 
 export default class Textures {
     constructor(renderer) {
-        this.maxAnisotropy = renderer ? Math.min(renderer.capabilities.getMaxAnisotropy(), 8) : 4
+        this.maxAnisotropy = renderer ? Math.min(renderer.capabilities.getMaxAnisotropy(), 4) : 4
         this.items = {}
         this.generateAll()
     }
@@ -47,6 +48,9 @@ export default class Textures {
         this.generateClockDial()
         this.generateGiftBox()
         this.generateEnergySticker()
+        this.generateContactAndGlowMaps()
+        this.generatePillowTextures()
+        this.generateIronSoleplate()
     }
 
     generateFloorTiles() {
@@ -58,8 +62,8 @@ export default class Textures {
 
         ctx.fillStyle = '#cbb99d'
         ctx.fillRect(0, 0, size, size)
-        // Satin-glazed ceramic (~0.48 roughness so lights glow softly without mirror blowout)
-        rCtx.fillStyle = '#7c7c7c'
+        // High matte-satin glaze (~0.76 roughness map) keeps floor tiles warm & vibrant without directional specular glare!
+        rCtx.fillStyle = '#c4c4c4'
         rCtx.fillRect(0, 0, size, size)
         bCtx.fillStyle = '#bababa'
         bCtx.fillRect(0, 0, size, size)
@@ -213,21 +217,21 @@ export default class Textures {
         drawGrout(rCtx, '#e2e2e2', 7)
         drawGrout(bCtx, '#323232', 7)
 
-        // Authentic room scale: large ~78cm x 78cm tiles across 3.7m x 3.9m room (~2.40 x 2.52 2x2 repeats => ~4.8 x 5.0 tiles total)
-        const repeat = [2.40, 2.52]
+        // Authentic room scale: ~75cm x 75cm square tiles across 3.50m x 3.35m room (~2.33 x 2.23 2x2 repeats => ~4.66 x 4.46 tiles)
+        const repeat = [ROOM.W / 1.50, ROOM.D / 1.50]
         this.items.floorColor = this.toTexture(cCol, { srgb: true, repeat })
         this.items.floorRoughness = this.toTexture(cRough, { srgb: false, repeat })
         this.items.floorBump = this.toTexture(cBump, { srgb: false, repeat })
     }
 
     generateFloorAo() {
-        const s = 512
+        const s = 256
         const { canvas, ctx } = this.createCanvas(s, s)
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, s, s)
 
-        const toU = (x) => ((x + 1.85) / 3.7) * s
-        const toV = (z) => ((z + 1.95) / 3.9) * s
+        const toU = (x) => ((x + ROOM.W * 0.5) / ROOM.W) * s
+        const toV = (z) => ((z + ROOM.D * 0.5) / ROOM.D) * s
 
         const softRectAo = (x0, z0, x1, z1, blur, alpha) => {
             ctx.save()
@@ -237,18 +241,18 @@ export default class Textures {
             ctx.restore()
         }
 
-        // Deep Cycles-style wall-floor skirting & corner ambient occlusion
+        // Baked wall-floor skirting & corner ambient occlusion
         ctx.save()
-        ctx.filter = 'blur(30px)'
-        ctx.strokeStyle = 'rgba(0,0,0,0.82)'
-        ctx.lineWidth = 44
+        ctx.filter = 'blur(16px)'
+        ctx.strokeStyle = 'rgba(0,0,0,0.88)'
+        ctx.lineWidth = 24
         ctx.strokeRect(0, 0, s, s)
         ctx.restore()
 
-        softRectAo(-1.82, -1.52, 0.22, 0.16, 28, 0.88) // Bed
-        softRectAo(0.80, -1.94, 1.83, -1.36, 20, 0.86) // Almirah
-        softRectAo(-1.84, 0.70, -1.30, 1.28, 18, 0.84) // Suitcase
-        softRectAo(-1.84, 1.32, 0.56, 1.94, 24, 0.88) // Wardrobe
+        softRectAo(-1.74, -1.52, 0.32, 0.38, 16, 0.94)  // Proportional Double Diwan Bed
+        softRectAo(0.74, -1.66, 1.72, -1.14, 12, 0.92)  // Steel Almirah
+        softRectAo(-1.74, 0.48, -1.30, 1.00, 11, 0.92)  // Navy Suitcase
+        softRectAo(-1.74, 1.10, 0.42, 1.66, 15, 0.94)   // Honey Wardrobe
 
         this.items.floorAo = this.toTexture(canvas, {
             srgb: false,
@@ -308,13 +312,13 @@ export default class Textures {
     }
 
     generateDarkWood() {
-        // Rich warm mahogany/walnut grain (readable bevels & texture, never crushed black)
+        // Rich warm mahogany grain (visible in shadow without crushing to flat black)
         const w = 512
         const h = 512
         const { canvas, ctx } = this.createCanvas(w, h)
         const { canvas: cBump, ctx: bCtx } = this.createCanvas(w, h)
 
-        ctx.fillStyle = '#5a3120'
+        ctx.fillStyle = '#6e3d28'
         ctx.fillRect(0, 0, w, h)
         bCtx.fillStyle = '#808080'
         bCtx.fillRect(0, 0, w, h)
@@ -322,7 +326,7 @@ export default class Textures {
         for (let i = 0; i < 360; i++) {
             const y = this.hash(i * 4.3) * h
             const thick = 1 + this.hash(i * 1.7) * 3.5
-            ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 15, 9, 0.34)' : 'rgba(128, 76, 52, 0.24)'
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(46, 20, 12, 0.32)' : 'rgba(148, 92, 65, 0.24)'
             ctx.fillRect(0, y, w, thick)
             bCtx.fillStyle = i % 2 === 0 ? 'rgba(102,102,102,0.2)' : 'rgba(154,154,154,0.2)'
             bCtx.fillRect(0, y, w, thick)
@@ -345,7 +349,7 @@ export default class Textures {
         ctx.fillStyle = grad
         ctx.fillRect(0, 0, w, h)
 
-        rCtx.fillStyle = '#787878'
+        rCtx.fillStyle = '#a2a2a2'
         rCtx.fillRect(0, 0, w, h)
 
         for (let i = 0; i < 900; i++) {
@@ -695,22 +699,22 @@ export default class Textures {
 
     generateWallAoMaps() {
         const buildWallAo = (patches) => {
-            const s = 512
+            const s = 256
             const { canvas, ctx } = this.createCanvas(s, s)
             ctx.fillStyle = '#ffffff'
             ctx.fillRect(0, 0, s, s)
 
-            // Wide soft corner, floor, and ceiling AO gradient (like Cycles indirect shadow!)
+            // Wide soft corner, floor, and ceiling AO gradient
             ctx.save()
-            ctx.filter = 'blur(34px)'
-            ctx.strokeStyle = 'rgba(0,0,0,0.72)'
-            ctx.lineWidth = 48
+            ctx.filter = 'blur(18px)'
+            ctx.strokeStyle = 'rgba(0,0,0,0.74)'
+            ctx.lineWidth = 24
             ctx.strokeRect(0, 0, s, s)
             ctx.restore()
 
             for (const p of patches) {
                 ctx.save()
-                ctx.filter = `blur(${p.blur || 22}px)`
+                ctx.filter = `blur(${Math.max(4, Math.round((p.blur || 22) * 0.5))}px)`
                 ctx.fillStyle = `rgba(0,0,0,${p.alpha || 0.62})`
                 if (p.circle) {
                     ctx.beginPath()
@@ -730,25 +734,25 @@ export default class Textures {
 
         this.items.aoNorth = buildWallAo([
             { x: 0.70, y: 0.0, w: 0.29, h: 0.69, blur: 24, alpha: 0.72 },
-            { x: 0.76, y: 0.65, w: 0.19, h: 0.27, blur: 16, alpha: 0.56 },
+            { x: 0.75, y: 0.64, w: 0.20, h: 0.28, blur: 16, alpha: 0.56 },
             { x: 0.14, y: 0.77, w: 0.45, h: 0.05, blur: 14, alpha: 0.46 }
         ])
 
         this.items.aoWest = buildWallAo([
-            { x: 0.50, y: 0.0, w: 0.45, h: 0.36, blur: 24, alpha: 0.68 },
-            { x: 0.12, y: 0.0, w: 0.18, h: 0.30, blur: 18, alpha: 0.58 },
-            { x: 0.69, y: 0.76, circle: true, r: 0.06, blur: 14, alpha: 0.56 }
+            { x: 0.38, y: 0.0, w: 0.56, h: 0.36, blur: 24, alpha: 0.70 },
+            { x: 0.20, y: 0.0, w: 0.16, h: 0.30, blur: 18, alpha: 0.58 },
+            { x: 0.72, y: 0.76, circle: true, r: 0.06, blur: 14, alpha: 0.56 }
         ])
 
         this.items.aoSouth = buildWallAo([
-            { x: 0.0, y: 0.0, w: 0.64, h: 0.97, blur: 26, alpha: 0.66 },
-            { x: 0.67, y: 0.72, w: 0.30, h: 0.05, blur: 14, alpha: 0.46 }
+            { x: 0.0, y: 0.0, w: 0.62, h: 0.97, blur: 26, alpha: 0.68 },
+            { x: 0.67, y: 0.74, w: 0.30, h: 0.05, blur: 14, alpha: 0.46 }
         ])
 
         this.items.aoEast = buildWallAo([
-            { x: 0.30, y: 0.37, w: 0.36, h: 0.28, blur: 22, alpha: 0.66 },
-            { x: 0.49, y: 0.79, circle: true, r: 0.068, blur: 14, alpha: 0.54 },
-            { x: 0.67, y: 0.49, w: 0.13, h: 0.05, blur: 14, alpha: 0.58 }
+            { x: 0.30, y: 0.37, w: 0.36, h: 0.28, blur: 22, alpha: 0.68 },
+            { x: 0.49, y: 0.79, circle: true, r: 0.068, blur: 14, alpha: 0.56 },
+            { x: 0.67, y: 0.49, w: 0.13, h: 0.05, blur: 14, alpha: 0.60 }
         ])
     }
 
@@ -862,5 +866,94 @@ export default class Textures {
         ctx.fillStyle = '#384048'
         ctx.fillRect(88, 8, 32, 48)
         this.items.energySticker = this.toTexture(canvas, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+    }
+
+    generateContactAndGlowMaps() {
+        // Soft rounded-rectangle baked floor contact shadow (0.01ms GPU per prop!)
+        const s = 128
+        const { canvas: cRect, ctx: rCtx } = this.createCanvas(s, s)
+        rCtx.clearRect(0, 0, s, s)
+        rCtx.save()
+        rCtx.filter = 'blur(12px)'
+        rCtx.fillStyle = 'rgba(14, 10, 8, 0.72)'
+        rCtx.beginPath()
+        rCtx.roundRect(22, 22, s - 44, s - 44, 14)
+        rCtx.fill()
+        rCtx.restore()
+        this.items.contactRect = this.toTexture(cRect, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+
+        // Soft circular contact AO for legs, casters, bases
+        const { canvas: cCirc, ctx: circCtx } = this.createCanvas(s, s)
+        const cGrad = circCtx.createRadialGradient(s * 0.5, s * 0.5, 4, s * 0.5, s * 0.5, s * 0.46)
+        cGrad.addColorStop(0, 'rgba(14, 10, 8, 0.68)')
+        cGrad.addColorStop(0.55, 'rgba(14, 10, 8, 0.28)')
+        cGrad.addColorStop(1, 'rgba(14, 10, 8, 0)')
+        circCtx.fillStyle = cGrad
+        circCtx.fillRect(0, 0, s, s)
+        this.items.contactCircle = this.toTexture(cCirc, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+
+        // Warm soft radial light halo sprite (replaces expensive multi-pass bloom on wall bulb & cove!)
+        const { canvas: cGlow, ctx: gCtx } = this.createCanvas(s, s)
+        const gGrad = gCtx.createRadialGradient(s * 0.5, s * 0.5, 2, s * 0.5, s * 0.5, s * 0.5)
+        gGrad.addColorStop(0, 'rgba(255, 240, 200, 0.92)')
+        gGrad.addColorStop(0.28, 'rgba(255, 204, 130, 0.45)')
+        gGrad.addColorStop(0.65, 'rgba(255, 175, 100, 0.12)')
+        gGrad.addColorStop(1, 'rgba(255, 160, 80, 0)')
+        gCtx.fillStyle = gGrad
+        gCtx.fillRect(0, 0, s, s)
+        this.items.glowHalo = this.toTexture(cGlow, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
+    }
+
+    generatePillowTextures() {
+        // Woven mustard slub-linen pillow fabric + stitched border highlight
+        const s = 256
+        const { canvas, ctx } = this.createCanvas(s, s)
+        const { canvas: cBump, ctx: bCtx } = this.createCanvas(s, s)
+        ctx.fillStyle = '#d49622'
+        ctx.fillRect(0, 0, s, s)
+        bCtx.fillStyle = '#808080'
+        bCtx.fillRect(0, 0, s, s)
+
+        for (let y = 0; y < s; y += 2) {
+            ctx.fillStyle = y % 4 === 0 ? 'rgba(255, 228, 150, 0.08)' : 'rgba(95, 58, 10, 0.08)'
+            ctx.fillRect(0, y, s, 1)
+            bCtx.fillStyle = y % 4 === 0 ? 'rgba(155,155,155,0.28)' : 'rgba(105,105,105,0.28)'
+            bCtx.fillRect(0, y, s, 1)
+        }
+        for (let x = 0; x < s; x += 3) {
+            ctx.fillStyle = x % 6 === 0 ? 'rgba(255, 232, 170, 0.06)' : 'rgba(85, 50, 8, 0.06)'
+            ctx.fillRect(x, 0, 1, s)
+        }
+        this.items.mustardPillowColor = this.toTexture(canvas, { srgb: true, repeat: [2, 2] })
+        this.items.mustardPillowBump = this.toTexture(cBump, { srgb: false, repeat: [2, 2] })
+
+        // Ivory cotton pillowcase weave with soft double-seam Oxford border stripe
+        const { canvas: wCan, ctx: wCtx } = this.createCanvas(s, s)
+        wCtx.fillStyle = '#ebe6dc'
+        wCtx.fillRect(0, 0, s, s)
+        for (let i = 0; i < s; i += 3) {
+            wCtx.fillStyle = 'rgba(140, 132, 118, 0.06)'
+            wCtx.fillRect(i, 0, 1, s)
+            wCtx.fillRect(0, i, s, 1)
+        }
+        this.items.ivoryPillowColor = this.toTexture(wCan, { srgb: true, repeat: [2, 2] })
+    }
+
+    generateIronSoleplate() {
+        const w = 128
+        const h = 256
+        const { canvas, ctx } = this.createCanvas(w, h)
+        const grad = ctx.createLinearGradient(0, 0, w, 0)
+        grad.addColorStop(0, '#8b929a')
+        grad.addColorStop(0.5, '#c2c8cf')
+        grad.addColorStop(1, '#828991')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, w, h)
+
+        for (let y = 0; y < h; y += 2) {
+            ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,25,30,0.06)'
+            ctx.fillRect(0, y, w, 1)
+        }
+        this.items.brushedSteel = this.toTexture(canvas, { srgb: true, wrap: THREE.ClampToEdgeWrapping })
     }
 }

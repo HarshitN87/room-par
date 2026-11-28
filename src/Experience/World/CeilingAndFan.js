@@ -23,8 +23,10 @@ export default class CeilingAndFan {
         const slab = new THREE.Mesh(
             new RoundedBoxGeometry(W + WALL_T * 2, 0.12, D + WALL_T * 2, 5, 0.036),
             new THREE.MeshStandardMaterial({
-                color: '#efeae0',
-                roughness: 0.88,
+                color: '#f7f3ec',
+                emissive: '#f2e6d6',
+                emissiveIntensity: 0.34,
+                roughness: 0.86,
                 metalness: 0.01
             })
         )
@@ -37,15 +39,22 @@ export default class CeilingAndFan {
         const { W, D, H } = ROOM
         const y = H - 0.006
         const popMat = new THREE.MeshStandardMaterial({
-            color: '#f8f5ef',
-            roughness: 0.78,
+            color: '#fcf9f4',
+            emissive: '#ece0cf',
+            emissiveIntensity: 0.24,
+            roughness: 0.76,
             metalness: 0.01
         })
 
-        // Soft warm plaster shadow backing disc behind central medallion for rich relief depth
+        // Crisp subtle relief shadow ring backing central quatrefoil medallion
         const reliefShadow = new THREE.Mesh(
             new THREE.CircleGeometry(1.13, 64),
-            new THREE.MeshStandardMaterial({ color: '#ddd5c8', roughness: 0.92 })
+            new THREE.MeshStandardMaterial({
+                color: '#eee7dc',
+                emissive: '#dfd2c0',
+                emissiveIntensity: 0.22,
+                roughness: 0.90
+            })
         )
         reliefShadow.rotation.x = Math.PI * 0.5
         reliefShadow.position.set(0, H - 0.001, 0)
@@ -195,7 +204,6 @@ export default class CeilingAndFan {
             const blade = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.01, 0.135, 3, 0.004), darkBrownMat)
             blade.position.set(0.49, 0.008, 0)
             blade.rotation.x = 0.14
-            blade.castShadow = true
             bladePivot.add(blade)
 
             // Tiny screw rivets on shank
@@ -209,7 +217,7 @@ export default class CeilingAndFan {
         }
 
         const hitBox = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.76, 0.76, 0.25, 16),
+            new THREE.CylinderGeometry(0.76, 0.76, 0.25, 12),
             new THREE.MeshBasicMaterial({ visible: false })
         )
         hitBox.position.y = -0.42
@@ -218,6 +226,7 @@ export default class CeilingAndFan {
         this.interaction.register(this.fanRoot, {
             title: 'Ceiling Fan',
             hint: () => `Speed: ${this.speedLabels[this.fanSpeedLevel]} (Click to cycle)`,
+            hitTarget: hitBox,
             onClick: () => {
                 this.fanSpeedLevel = (this.fanSpeedLevel + 1) % this.speedValues.length
             }

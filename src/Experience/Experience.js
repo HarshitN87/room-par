@@ -92,10 +92,13 @@ export default class Experience {
             breeze: true,
             autoCutaway: true,
             showCeiling: false,
-            bloom: 0.12,
-            exposure: 1.05
+            exposure: 1.06,
+            fps: '60 fps',
+            drawCalls: '0'
         }
         this.debugParams = params
+        this._fpsCount = 0
+        this._fpsLastTime = performance.now()
 
         const fLights = this.pane.addFolder({ title: 'Lighting & Mood', expanded: true })
         fLights
@@ -107,13 +110,7 @@ export default class Experience {
 
         fLights
             .addBinding(params, 'bulbOn', { label: 'Wall Bulb' })
-            .on('change', (ev) => this.world.furnitureNW.setBulbState(ev.value))
-
-        fLights
-            .addBinding(params, 'bloom', { label: 'Bloom', min: 0, max: 0.6, step: 0.02 })
-            .on('change', (ev) => {
-                this.renderer.bloomPass.strength = ev.value
-            })
+            .on('change', (ev) => this.world.curtainsAndElectronics.setBulbState(ev.value))
 
         fLights
             .addBinding(params, 'exposure', { label: 'Exposure', min: 0.6, max: 1.6, step: 0.02 })
@@ -128,7 +125,7 @@ export default class Experience {
                 options: { 'Cosmic Lounge': 0, 'Bouncing Logo': 1, 'Retro Sunset': 2, 'Standby Off': 3 }
             })
             .on('change', (ev) => {
-                this.world.furnitureSE.tvChannel = ev.value
+                this.world.mediaWall.tvChannel = ev.value
             })
 
         fRoom
@@ -141,7 +138,7 @@ export default class Experience {
         fRoom
             .addBinding(params, 'breeze', { label: 'Curtain Breeze' })
             .on('change', (ev) => {
-                this.world.furnitureNW.breezeEnabled = ev.value
+                this.world.curtainsAndElectronics.breezeEnabled = ev.value
             })
 
         const fView = this.pane.addFolder({ title: 'Diorama View', expanded: false })
@@ -157,12 +154,16 @@ export default class Experience {
                 this.world.shell.forceShowCeiling = ev.value
                 this.syncCutawayButtons()
             })
+
+        const fPerf = this.pane.addFolder({ title: 'Performance', expanded: true })
+        fPerf.addBinding(params, 'fps', { label: 'Frame Rate', readonly: true })
+        fPerf.addBinding(params, 'drawCalls', { label: 'Draw Calls', readonly: true })
     }
 
     applyMood(mood) {
         this.world.setMood(mood)
         this.debugParams.mood = mood
-        this.debugParams.bulbOn = this.world.furnitureNW.bulbOn
+        this.debugParams.bulbOn = this.world.curtainsAndElectronics.bulbOn
         this.pane.refresh()
 
         document.querySelectorAll('#mood-presets .pill').forEach((btn) => {
@@ -237,6 +238,20 @@ export default class Experience {
         this.world.update(this.time.elapsed, this.time.delta)
         this.interaction.update()
         this.renderer.update()
+
+        // Measure real render cadence and draw-call budget for Room Studio monitor (0 overhead when collapsed)
+        this._fpsCount++
+        const now = performance.now()
+        if (now - this._fpsLastTime >= 500) {
+            const fps = Math.round((this._fpsCount * 1000) / (now - this._fpsLastTime))
+            this.debugParams.fps = `${fps} fps`
+            this.debugParams.drawCalls = `${this.renderer.instance.info.render.calls}`
+            this._fpsCount = 0
+            this._fpsLastTime = now
+            if (!this.pane.element.parentElement.classList.contains('is-collapsed-pane')) {
+                this.pane.refresh()
+            }
+        }
     }
 
     resize() {
